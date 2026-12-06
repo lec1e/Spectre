@@ -4,10 +4,10 @@
 
 <p align="center">
   <a href="https://github.com/lec1e/Spectre/releases/latest">
-    <img src="https://img.shields.io/github/v/release/lec1e/Spectre?label=latest&color=e11d48" alt="Latest release"/>
+    <img src="https://img.shields.io/github/v/release/lec1e/Spectre?label=latest&color=6366f1" alt="Latest release"/>
   </a>
   <a href="https://github.com/lec1e/Spectre/releases/latest">
-    <img src="https://img.shields.io/github/downloads/lec1e/Spectre/total?color=7f1d1d" alt="Downloads"/>
+    <img src="https://img.shields.io/github/downloads/lec1e/Spectre/total?color=818cf8" alt="Downloads"/>
   </a>
 </p>
 
@@ -20,96 +20,21 @@
   <img src="./.github/preview/app-preview.png" width="920" alt="Spectre home"/>
 </p>
 
-## What’s new in 2.0.43
-
-- The tray closes once Roblox has fully exited
-- Playing no longer replaces Roblox graphics and in-game settings
-
-## What’s new in 2.0.42
-
-- Joining a game shows a notification with the server region, and Server information no longer closes the tray
-- The tray also follows Roblox started by another launcher
-
-## What’s new in 2.0.41
-
-- Pressing Play, including from the browser, launches the Roblox that is already installed
-- The tray follows the running game and shows invite, server, rejoin, and region while you are playing
-
-## What’s new in 2.0.40
-
-- Launching Roblox no longer deletes the Roblox login cookie in your browser
-
-## What’s new in 2.0.39
-
-- The tray menu fills in as soon as a game starts: invite, server, rejoin, and region
-- Discord presence shows the game while you are playing, with the current Spectre logo
-- The auto updater no longer skips a release because the tray watcher is open
-
-## What’s new in 2.0.38
-
-- Launching Roblox clears the local Roblox data and the saved login, so the client opens signed out
-- Roblox cookies in installed browsers are cleared as part of that launch
-
-## What’s new in 2.0.37
-
-- Launching Roblox again deletes the installed version and downloads a new copy
-- That install also clears the package cache and Roblox’s cache
-
-## What’s new in 2.0.36
-
-- The tray stays up while Roblox from the Spectre folder is launching or playing
-- Hovering the tray icon shows Roblox, or the game name once you are in a server
-
-## What’s new in 2.0.35
-
-- Search results and the home actions are smaller
-- Open folder sits next to Launch
-- The session card lists every account that is in a Roblox window
-
-## What’s new in 2.0.34
-
-- The ribbon logo follows the animated background
-- Installing Roblox, or a Versions profile, deletes the current version folder and downloads a fresh copy
-- Spectre notices an official Roblox install and refreshes on the next launch
-- Discord presence can be toggled from the tray while Spectre is minimized
-- Taskbar and tray icons are white
-- Prompts, the installer, and join notifications use the animated background
-
-## What’s new in 2.0.33
-
-- Toasts sit above the tray, next to the clock, without covering the taskbar
-- Discord Rich Presence uses the Spectre application and shows while Roblox is open
-
-## What’s new in 2.0.32
-
-- Loader, server info, toasts, and other popups use the same glass + nebula chrome as the launch menu
-- Starting Roblox window is smaller and rounded
-- Notifications are Spectre toasts, not Windows notifications
-
-## What’s new in 2.0.31
-
-- Loader, uninstall, and server-info toast use the same nebula + Spectre mark as the launch menu
-- Rejoin / server details show in the tray while you are in a game
-- Server info pops up when you join
-- Releases ship **Spectre.exe** only
-
-## What’s new in 2.0.30
-
-- Download is **Spectre.exe**
-- Home greeting uses your computer name
-- Animated crimson nebula background from the Spectre banner
-- Tab previews for Home, Games, Library, Mods, and Settings
-
 ## Features
 
-- **Versions Manager** — one profile per executor (WEAO / manual hash), optional picker on launch
-- **LIVE channel lock** — Player launches forced to production (toggleable)
-- **Liquid glass UI** — dark crimson shell, cursor ribbon, 30+ color presets
-- **BanAsync** (Windows) — clean Roblox traces, MAC / MachineGuid helpers
-- **Multi-instance + window tiling**
-- **VIP / Server Browser / News**
-- **Privacy mode** — truncate `RobloxCookies.dat` before launch
-- **Stream mode** — hide account-identifying UI while streaming
+- **Spectre loader** — launch window and loading screen use the Spectre mark, glass background, and a status bar. The last Player or Studio choice is remembered
+- **Marketplace** — search the Roblox catalog by category, sort, and keyword. Buy asks you to confirm the price first
+- **Accounts** — a Roblox login shows in the list while you play, and stays saved after Save login
+- **Avatar, inventory, and chats** — worn items, catalog pages, and messages for the selected account
+- **3D preview** — turn the avatar or a model in the preview. The picture fills the frame
+- **Quiet update and uninstall** — replacing Spectre or removing it does not open a command window
+- **Versions Manager** — one profile per executor, with an optional picker on launch
+- **LIVE channel lock** — Player launches stay on production until you turn the lock off
+- **Liquid glass UI** — dark shell, animated background, and color presets
+- **BanAsync** (Windows) — clean Roblox traces and identifier helpers
+- **Multi-instance and window tiling**
+- **VIP, server browser, and news**
+- **Privacy mode and stream mode**
 
 ## Download
 
