@@ -229,7 +229,6 @@
                 <ComboBox
                     Width="200"
                     Margin="5,0,0,0"
-                    Padding="10,5,10,5"
                     ItemsSource="{Binding ChannelChangeModes.Keys, Mode=OneTime}"
                     SelectedItem="{Binding SelectedChannelChangeMode, Mode=TwoWay}" />
             </controls:OptionControl>

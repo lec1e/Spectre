@@ -44,6 +44,68 @@ namespace Froststrap.UI.ViewModels.Settings
         {
         }
 
+        public static IReadOnlyList<string> PcPresets { get; } = ["Low-end PC", "Balanced", "High quality", "Default"];
+
+        private string? _selectedPcPreset;
+        public string? SelectedPcPreset
+        {
+            get => _selectedPcPreset;
+            set
+            {
+                if (string.IsNullOrWhiteSpace(value) || value == _selectedPcPreset)
+                    return;
+
+                _selectedPcPreset = value;
+                ApplyPcPreset(value);
+                OnPropertyChanged();
+            }
+        }
+
+        private string _presetNote = "";
+        public string PresetNote
+        {
+            get => _presetNote;
+            private set => SetProperty(ref _presetNote, value);
+        }
+
+        private void ApplyPcPreset(string? name)
+        {
+            if (App.FastFlags is null || string.IsNullOrWhiteSpace(name))
+                return;
+
+            var resource = name switch
+            {
+                "Low-end PC" => "Low Quality",
+                "Balanced" => "Balanced Quality",
+                "High quality" => "High Quality",
+                "Default" => null,
+                _ => null
+            };
+            if (name != "Default" && resource is null)
+                return;
+
+            App.FastFlags.ApplyGraphicsPreset(resource);
+            UseFastFlagManager = true;
+            OnPropertyChanged(nameof(RemoveGrass));
+            OnPropertyChanged(nameof(LowPolyMeshesEnabled));
+            OnPropertyChanged(nameof(LowPolyMeshesLevel));
+            OnPropertyChanged(nameof(PauseVoxelizer));
+            OnPropertyChanged(nameof(GraySky));
+            OnPropertyChanged(nameof(SelectedMSAALevel));
+            OnPropertyChanged(nameof(SelectedRenderingMode));
+            OnPropertyChanged(nameof(FixDisplayScaling));
+            OnPropertyChanged(nameof(SelectedQualityLevel));
+            OnPropertyChanged(nameof(SelectedTextureQuality));
+            PresetNote = name switch
+            {
+                "Low-end PC" => "Lowest graphics and textures, no grass, no extra smoothing, and simpler meshes. Save, then launch Roblox.",
+                "Balanced" => "Middle graphics, lighter textures, some grass, and a little smoothing. Save, then launch Roblox.",
+                "High quality" => "Highest graphics, sharp textures, and more smoothing. Save, then launch Roblox.",
+                "Default" => "Graphics flags cleared. Roblox will choose. Save, then launch Roblox.",
+                _ => ""
+            };
+        }
+
         public ICommand OpenFastFlagEditorCommand => new AsyncRelayCommand(async () =>
         {
             App.Logger.WriteLine("FastFlagsViewModel", "OpenFastFlagEditorCommand executed");

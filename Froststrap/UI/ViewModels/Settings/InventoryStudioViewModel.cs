@@ -25,6 +25,7 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
     private readonly Dictionary<string, (List<InventoryItemRow> Items, string? Cursor)> _pages = [];
     private AccountMesh? _mesh;
     private bool _usedLiveModel;
+    private bool _accessoryFallback;
     private float _yaw = 0.7f;
     private float _pitch = 0.2f;
     private int _renderGeneration;
@@ -125,6 +126,7 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
     }
     public string Details { get => _details; set => SetProperty(ref _details, value); }
     public Bitmap? Preview { get => _preview; set => SetProperty(ref _preview, value); }
+    public bool HasItem => Selected is not null;
     public string PreviewTitle => Selected?.Name ?? "Click an item";
     public double Speed
     {
@@ -422,6 +424,7 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
         OnPropertyChanged(nameof(ShowAudio));
         OnPropertyChanged(nameof(CanDownload));
         OnPropertyChanged(nameof(CanDownload3D));
+        OnPropertyChanged(nameof(HasItem));
     }
 
     private async Task ShowLiveAsync(InventoryItemRow row)
@@ -455,11 +458,22 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
         }
     }
 
+    private static bool IsWornMesh(string typeName) => typeName is "Hat" or "HairAccessory" or "FaceAccessory" or "NeckAccessory" or "ShoulderAccessory" or "FrontAccessory" or "BackAccessory" or "WaistAccessory" or "Gear";
+
     private async Task ShowMeshPreviewAsync(InventoryItemRow row)
     {
         ShowLive = true;
         OnPropertyChanged(nameof(ShowPhoto));
         _usedLiveModel = false;
+        if (IsWornMesh(row.TypeName) || _categoryId is "accessories" or "gear")
+        {
+            _accessoryFallback = true;
+            Status = $"Opening {row.Name}…";
+            LiveDocument = JsonSerializer.Serialize(new { kind = "item", assetId = row.Id });
+            LiveChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         try
         {
             await ShowTexturedModelAsync(row);
@@ -474,11 +488,37 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
 
     public void UseLiveModelFallback()
     {
-        if (_usedLiveModel || Selected is null || !CanDownload3D)
+        if (Selected is null || !CanDownload3D)
+            return;
+
+        if (_accessoryFallback)
+        {
+            _accessoryFallback = false;
+            _ = ShowAccessoryMeshAsync(Selected);
+            return;
+        }
+
+        if (_usedLiveModel)
             return;
 
         _usedLiveModel = true;
         PublishLiveModel(Selected);
+    }
+
+    private async Task ShowAccessoryMeshAsync(InventoryItemRow row)
+    {
+        try
+        {
+            await ShowTexturedModelAsync(row);
+        }
+        catch (Exception ex) when (ex is RobloxApiException or HttpRequestException or InvalidOperationException)
+        {
+            if (_usedLiveModel || Selected?.Id != row.Id)
+                return;
+
+            _usedLiveModel = true;
+            PublishLiveModel(row);
+        }
     }
 
     private void PublishLiveModel(InventoryItemRow row)

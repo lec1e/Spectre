@@ -40,9 +40,7 @@
     </Style>
   </UserControl.Styles>
   <controls:FitHost>
-    <Grid RowDefinitions="Auto,*">
-    <controls:AccountStrip />
-    <Grid Grid.Row="1" ColumnDefinitions="340,*" ColumnSpacing="14">
+    <Grid ColumnDefinitions="340,*" ColumnSpacing="14">
       <Border Background="#121216" BorderBrush="{DynamicResource WbLineStrongBrush}" BorderThickness="1" CornerRadius="16">
         <Grid RowDefinitions="*,Auto">
           <Border Grid.Row="0" Margin="12,12,12,0" MinHeight="280" CornerRadius="12" ClipToBounds="True" Background="#0c0c0e">
@@ -69,7 +67,7 @@
         </Grid>
       </Border>
 
-      <Border Grid.Column="1" Background="{DynamicResource WbFillBrush}" BorderBrush="{DynamicResource WbLineStrongBrush}" BorderThickness="1" CornerRadius="16" Padding="14">
+      <Border Grid.Column="1" Background="#16161a" BorderBrush="{DynamicResource WbLineStrongBrush}" BorderThickness="1" CornerRadius="16" Padding="14">
         <Grid RowDefinitions="Auto,*">
           <TextBlock Text="Wearing" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12" />
           <controls:WheelScroll Grid.Row="1">
@@ -85,12 +83,12 @@
                     <ItemsControl ItemsSource="{Binding Items}">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                          <WrapPanel />
+                          <controls:TileWrap MinItemWidth="220" Gap="8" />
                         </ItemsPanelTemplate>
                       </ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:WornItemRow">
-                          <Border Width="210" Margin="0,0,8,8" Padding="8" CornerRadius="12"
+                          <Border Padding="8" CornerRadius="12" HorizontalAlignment="Stretch"
                                   Background="#121216" BorderBrush="{DynamicResource WbLineStrongBrush}" BorderThickness="1">
                             <StackPanel Spacing="8">
                               <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="0" Background="Transparent"
@@ -129,7 +127,6 @@
           </controls:WheelScroll>
         </Grid>
       </Border>
-    </Grid>
     </Grid>
   </controls:FitHost>
 </UserControl>

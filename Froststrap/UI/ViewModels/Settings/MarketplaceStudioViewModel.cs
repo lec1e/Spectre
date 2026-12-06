@@ -130,6 +130,7 @@ public sealed class MarketplaceStudioViewModel : NotifyPropertyChangedViewModel
         {
             if (SetProperty(ref _selected, value))
             {
+                OnPropertyChanged(nameof(HasItem));
                 OnPropertyChanged(nameof(CanBuy));
                 OnPropertyChanged(nameof(PurchaseHint));
                 OnPropertyChanged(nameof(ShowPurchaseHint));
@@ -137,6 +138,7 @@ public sealed class MarketplaceStudioViewModel : NotifyPropertyChangedViewModel
         }
     }
 
+    public bool HasItem => Selected is not null;
     public bool CanBuy => Selected is { ForSale: true, IsBundle: false };
     public string PurchaseHint => Selected is { IsBundle: true } ? "Buy this bundle on the Roblox website." : "";
     public bool ShowPurchaseHint => PurchaseHint.Length > 0;
@@ -198,7 +200,7 @@ public sealed class MarketplaceStudioViewModel : NotifyPropertyChangedViewModel
             _cursor = page.NextCursor;
             OnPropertyChanged(nameof(HasMore));
             OnPropertyChanged(nameof(CountText));
-            Status = CountText;
+            Status = "";
             _ = LoadImagesAsync(rows, ticket);
         }
         catch (Exception ex)

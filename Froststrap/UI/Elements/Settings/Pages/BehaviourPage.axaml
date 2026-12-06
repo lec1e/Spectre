@@ -9,6 +9,7 @@
     xmlns:vm="clr-namespace:Froststrap.UI.ViewModels.Settings"
     xmlns:ui="using:FluentAvalonia.UI.Controls"
     xmlns:gv="using:Froststrap.UI.ViewModels"
+    xmlns:integrations="using:Froststrap.Integrations"
     xmlns:ic="clr-namespace:LucideAvalonia;assembly=LucideAvalonia"
     xmlns:lucideEnums="clr-namespace:LucideAvalonia.Enum;assembly=LucideAvalonia"
     d:DesignHeight="2500"
@@ -145,7 +146,7 @@
 
 					<controls:OptionControl
                         Header="{x:Static resources:Strings.Menu_Bootstrapper_PreferredRegion_Title}"
-                        Description="{x:Static resources:Strings.Menu_Bootstrapper_PreferredRegion_Description}">
+                        Description="Nearest starts at the closest region. If that game has no server there, Spectre tries the next closest.">
 						<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
 							<ui:FAProgressRing
                                 IsActive="{Binding IsLoadingRegions}"
@@ -154,13 +155,13 @@
                                 Margin="0,0,8,0"
                                 IsVisible="{Binding IsLoadingRegions}"/>
 							<ComboBox
-                                MinWidth="200"
-                                ItemsSource="{Binding AvailableRegions}"
-                                SelectedItem="{Binding SelectedRegion, Mode=TwoWay}"
+                                MinWidth="220"
+                                ItemsSource="{Binding RegionChoices}"
+                                SelectedItem="{Binding SelectedRegionChoice, Mode=TwoWay}"
                                 IsEnabled="{Binding !IsLoadingRegions}">
 								<ComboBox.ItemTemplate>
-									<DataTemplate>
-										<TextBlock Text="{Binding}" />
+									<DataTemplate x:DataType="integrations:RegionChoice">
+										<TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
 									</DataTemplate>
 								</ComboBox.ItemTemplate>
 							</ComboBox>

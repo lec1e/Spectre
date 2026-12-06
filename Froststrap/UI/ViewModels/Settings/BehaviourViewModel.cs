@@ -1,8 +1,11 @@
-﻿namespace Froststrap.UI.ViewModels.Settings
+﻿using Froststrap.Integrations;
+
+namespace Froststrap.UI.ViewModels.Settings
 {
     public class BehaviourViewModel : NotifyPropertyChangedViewModel
     {
-        private List<string> _availableRegions = [];
+        private IReadOnlyList<RegionChoice> _regionChoices = [];
+        private RegionChoice? _selectedRegionChoice;
         private bool _isLoadingRegions = false;
 
         public BehaviourViewModel()
@@ -10,7 +13,7 @@
             App.Cookies.StateChanged += (_, state) =>
                 CookieLoadingFailed = state is not (CookieState.Success or CookieState.Unknown);
 
-            Task.Run(LoadAvailableRegionsAsync);
+            _ = LoadAvailableRegionsAsync();
         }
 
         public static IEnumerable<ProcessPriorityOption> ProcessPriorityOptions => Enum.GetValues<ProcessPriorityOption>();
@@ -212,23 +215,27 @@
             set => App.Settings.Prop.BestRegionAmounts = value;
         }
 
-        public string SelectedRegion
+        public IReadOnlyList<RegionChoice> RegionChoices
         {
-            get => App.Settings.Prop.SelectedRegion;
-            set
+            get => _regionChoices;
+            private set
             {
-                App.Settings.Prop.SelectedRegion = value;
-                OnPropertyChanged(nameof(SelectedRegion));
+                _regionChoices = value;
+                OnPropertyChanged(nameof(RegionChoices));
             }
         }
 
-        public List<string> AvailableRegions
+        public RegionChoice? SelectedRegionChoice
         {
-            get => _availableRegions;
+            get => _selectedRegionChoice;
             set
             {
-                _availableRegions = value;
-                OnPropertyChanged(nameof(AvailableRegions));
+                if (value is null || _selectedRegionChoice?.Id == value.Id)
+                    return;
+
+                _selectedRegionChoice = value;
+                App.Settings.Prop.SelectedRegion = value.Id;
+                OnPropertyChanged(nameof(SelectedRegionChoice));
             }
         }
 
@@ -247,76 +254,21 @@
             try
             {
                 IsLoadingRegions = true;
-
-                var datacenters = await Http.GetJson<List<DatacenterEntry>>(new Uri("https://apis.rovalra.com/v1/datacenters/list"));
-
-                if (datacenters != null && datacenters.Count > 0)
-                {
-                    var regions = new HashSet<string>();
-
-                    foreach (var dc in datacenters)
-                    {
-                        if (dc.Location != null && !string.IsNullOrEmpty(dc.Location.City))
-                        {
-                            string region = $"{dc.Location.City}, {dc.Location.Country}"
-                                .TrimStart(',')
-                                .Trim();
-                            regions.Add(region);
-                        }
-                        else if (dc.Location != null && !string.IsNullOrEmpty(dc.Location.Country))
-                        {
-                            regions.Add(dc.Location.Country);
-                        }
-                    }
-
-                    var sortedRegions = regions.OrderBy(r => r).ToList();
-                    sortedRegions.Insert(0, "Auto");
-                    AvailableRegions = sortedRegions;
-                }
-                else
-                {
-                    AvailableRegions = ["Auto"];
-                }
-
-                await SyncSelectedRegionAfterLoad();
+                var choices = await MatchmakingRegions.LoadAsync();
+                RegionChoices = choices;
+                _selectedRegionChoice = MatchmakingRegions.Resolve(choices, App.Settings.Prop.SelectedRegion);
+                OnPropertyChanged(nameof(SelectedRegionChoice));
             }
             catch (Exception ex)
             {
                 App.Logger.WriteException("BehaviourViewModel::LoadAvailableRegions", ex);
-                AvailableRegions = ["Auto"];
-                await SyncSelectedRegionAfterLoad();
+                RegionChoices = [new RegionChoice(MatchmakingRegions.NearestId, "Nearest")];
+                _selectedRegionChoice = RegionChoices[0];
+                OnPropertyChanged(nameof(SelectedRegionChoice));
             }
             finally
             {
                 IsLoadingRegions = false;
-            }
-        }
-
-        private async Task SyncSelectedRegionAfterLoad()
-        {
-            await Task.Delay(50);
-
-            string current = SelectedRegion;
-
-            var match = AvailableRegions.FirstOrDefault(r => string.Equals(r?.Trim(), current?.Trim(), StringComparison.OrdinalIgnoreCase));
-
-            if (match != null)
-            {
-                if (match != current)
-                {
-                    SelectedRegion = match;
-                }
-                else
-                {
-                    var original = SelectedRegion;
-                    SelectedRegion = null!;
-                    await Task.Delay(10);
-                    SelectedRegion = original;
-                }
-            }
-            else
-            {
-                SelectedRegion = "Auto";
             }
         }
 

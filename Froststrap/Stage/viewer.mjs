@@ -190,7 +190,7 @@ async function showOutfit(data) {
 async function showItem(data) {
   cameraHeld = false;
   framingItem = true;
-  setGround(true);
+  setGround(false);
   dropOutfit();
   clearMesh();
   clearItem();
@@ -212,7 +212,7 @@ async function showItem(data) {
   }
   itemRoot = root;
   RBXRenderer.addInstance(accessory, auth);
-  frameAccessory(accessory);
+  settleFrame();
   RBXRenderer.animateAll(false);
   post({ kind: "status", state: "shown" });
 }
@@ -234,8 +234,8 @@ async function showModel(data) {
   const shown = root.FindFirstChildOfClass("Model") || root.FindFirstChildOfClass("Accessory") || root.FindFirstChildOfClass("MeshPart") || root;
   itemRoot = root;
   RBXRenderer.addInstance(shown, auth);
-  frameCamera(shown, 512);
   framingItem = true;
+  settleFrame();
   RBXRenderer.animateAll(false);
   post({ kind: "status", state: "shown" });
 }
@@ -314,7 +314,7 @@ async function showTexturedMesh(data) {
     throw new Error("This model has no 3D mesh.");
   shownMesh = group;
   RBXRenderer.firstScene.scene.add(group);
-  frameMesh(group, meshShot);
+  settleFrame();
   RBXRenderer.animateAll(false);
   post({ kind: "status", state: "shown" });
 }
@@ -435,6 +435,109 @@ function materialMap(mtl, textures) {
       map[""] = only;
   }
   return map;
+}
+
+function meshWorldBounds() {
+  const scene = RBXRenderer.firstScene;
+  const root = scene?.scene;
+  if (!root?.traverse)
+    return null;
+  const skip = new Set([scene.plane, scene.shadowPlane].filter(Boolean));
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  let found = false;
+  root.traverse((child) => {
+    if (skip.has(child) || !child.geometry?.computeBoundingBox)
+      return;
+    const name = String(child.name || "").toLowerCase();
+    if (name.includes("plane") || name.includes("ground") || name.includes("shadow"))
+      return;
+    child.geometry.computeBoundingBox();
+    const box = child.geometry.boundingBox;
+    if (!box?.min || !box?.max)
+      return;
+    child.updateWorldMatrix?.(true, false);
+    const matrix = child.matrixWorld?.elements;
+    const corners = [
+      [box.min.x, box.min.y, box.min.z],
+      [box.min.x, box.min.y, box.max.z],
+      [box.min.x, box.max.y, box.min.z],
+      [box.min.x, box.max.y, box.max.z],
+      [box.max.x, box.min.y, box.min.z],
+      [box.max.x, box.min.y, box.max.z],
+      [box.max.x, box.max.y, box.min.z],
+      [box.max.x, box.max.y, box.max.z],
+    ];
+    for (const [x, y, z] of corners) {
+      let px = x, py = y, pz = z;
+      if (matrix) {
+        px = matrix[0] * x + matrix[4] * y + matrix[8] * z + matrix[12];
+        py = matrix[1] * x + matrix[5] * y + matrix[9] * z + matrix[13];
+        pz = matrix[2] * x + matrix[6] * y + matrix[10] * z + matrix[14];
+      }
+      minX = Math.min(minX, px);
+      minY = Math.min(minY, py);
+      minZ = Math.min(minZ, pz);
+      maxX = Math.max(maxX, px);
+      maxY = Math.max(maxY, py);
+      maxZ = Math.max(maxZ, pz);
+      found = true;
+    }
+  });
+  if (!found || maxX - minX > 500 || maxY - minY > 500 || maxZ - minZ > 500)
+    return null;
+  return { minX, minY, minZ, maxX, maxY, maxZ };
+}
+
+function fitShown(fill = 0.62) {
+  if (!framingItem || cameraHeld)
+    return;
+  const bounds = meshWorldBounds();
+  if (!bounds)
+    return;
+  const controls = RBXRenderer.getRendererControls();
+  const camera = RBXRenderer.firstScene.camera;
+  if (!controls || !camera)
+    return;
+  const centerX = (bounds.minX + bounds.maxX) / 2;
+  const centerY = (bounds.minY + bounds.maxY) / 2;
+  const centerZ = (bounds.minZ + bounds.maxZ) / 2;
+  const height = Math.max(0.05, bounds.maxY - bounds.minY);
+  const width = Math.max(0.05, bounds.maxX - bounds.minX);
+  const depth = Math.max(0.05, bounds.maxZ - bounds.minZ);
+  const aspect = camera.aspect > 0.2 && camera.aspect < 5 ? camera.aspect : 0.72;
+  const tangent = Math.tan((viewerFieldOfView * Math.PI) / 360);
+  const span = Math.max(height, width, depth);
+  const distance = Math.max(height / 2 / tangent, Math.max(width, depth) / 2 / (tangent * aspect), span) / fill;
+  const eye = [0.42, 0.16, 1];
+  const length = Math.hypot(eye[0], eye[1], eye[2]);
+  camera.fov = viewerFieldOfView;
+  controls.target.set(centerX, centerY, centerZ);
+  camera.position.set(
+    centerX + eye[0] / length * distance,
+    centerY + eye[1] / length * distance,
+    centerZ + eye[2] / length * distance,
+  );
+  camera.near = Math.max(distance / 200, 0.01);
+  camera.far = Math.max(distance * 20, 50);
+  camera.lookAt(controls.target);
+  camera.updateProjectionMatrix();
+  controls.update();
+  controls.minDistance = Math.max(distance * 0.25, 0.15);
+  controls.maxDistance = Math.max(distance * 8, 8);
+}
+
+function settleFrame() {
+  const started = performance.now();
+  const again = () => {
+    if (!framingItem)
+      return;
+    fitShown();
+    wake();
+    if (performance.now() - started < 3500)
+      requestAnimationFrame(again);
+  };
+  requestAnimationFrame(again);
 }
 
 function frameMesh(group, shot) {
@@ -759,7 +862,9 @@ async function boot() {
     }
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    if (shownMesh && !cameraHeld)
+    if (framingItem && !cameraHeld)
+      fitShown();
+    else if (shownMesh && !cameraHeld)
       frameMesh(shownMesh, meshShot);
     else
       frameCamera(renderer?.currentRig);

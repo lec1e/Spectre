@@ -99,9 +99,9 @@ namespace Froststrap.UI.ViewModels.Settings
                 if (App.Settings.Prop.Locale != identifier)
                 {
                     App.Settings.Prop.Locale = identifier;
-                    OnPropertyChanged(nameof(SelectedLanguage));
-
                     Locale.Set(identifier);
+                    App.Settings.Save();
+                    UI.Elements.Settings.MainWindow.Instance?.ReloadForLanguage();
                 }
             }
         }

@@ -155,7 +155,7 @@
                 </controls:OptionControl>
 
                 <controls:OptionControl Header="Interface font" Description="Typeface used across the whole interface.">
-                    <ComboBox MinWidth="200" Padding="10,5,10,5"
+                    <ComboBox MinWidth="200"
                               ItemsSource="{Binding WorkbenchFonts}"
                               SelectedItem="{Binding SelectedWorkbenchFont, Mode=TwoWay}" />
                 </controls:OptionControl>
@@ -288,7 +288,6 @@
                 <controls:OptionControl Description="{x:Static resources:Strings.Menu_Appearance_Language_Description}" Header="{x:Static resources:Strings.Menu_Appearance_Language_Title}">
                     <ComboBox
                         MinWidth="200"
-                        Padding="10,5,10,5"
                         ItemsSource="{Binding Languages, Mode=OneTime}"
                         SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}" />
                 </controls:OptionControl>
@@ -324,7 +323,6 @@
 
                     <controls:CardExpander.HeaderContent>
                         <ComboBox MinWidth="200"
-                                  Padding="10,5,10,5"
                                   ItemsSource="{Binding Dialogs, Mode=OneTime}"
                                   SelectedItem="{Binding Dialog, Mode=TwoWay}">
                             <ComboBox.ItemTemplate>
@@ -454,7 +452,6 @@
                     <Grid Width="200" HorizontalAlignment="Right" ColumnDefinitions="*, Auto">
                         <ComboBox
                             HorizontalAlignment="Stretch"
-                            Padding="10,5,10,5"
                             ItemsSource="{Binding Icons, Mode=OneWay}"
                             SelectedValue="{Binding Icon, Mode=TwoWay}"
                             SelectedValueBinding="{Binding IconType}">

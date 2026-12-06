@@ -1,0 +1,354 @@
+<base:AvaloniaWindow
+    x:Class="Froststrap.UI.Elements.Setup.SetupWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:base="clr-namespace:Froststrap.UI.Elements.Base"
+    xmlns:controls="clr-namespace:Froststrap.UI.Elements.Controls"
+    xmlns:ic="clr-namespace:LucideAvalonia;assembly=LucideAvalonia"
+    xmlns:resources="clr-namespace:Froststrap.Resources"
+    xmlns:media="using:Avalonia.Media"
+    xmlns:integrations="using:Froststrap.Integrations"
+    xmlns:settings="clr-namespace:Froststrap.UI.ViewModels.Settings"
+    xmlns:vm="clr-namespace:Froststrap.UI.ViewModels.Setup"
+    xmlns:gv="clr-namespace:Froststrap.UI.ViewModels"
+    x:DataType="vm:SetupViewModel"
+    Title="Spectre Setup"
+    Width="920"
+    Height="640"
+    CanResize="False"
+    WindowStartupLocation="CenterScreen"
+    Background="{DynamicResource WbWindowBackgroundBrush}">
+
+    <Panel>
+        <controls:AnimatedBackground SceneId="{Binding BackgroundId}" Dim="0.35" />
+
+        <Grid RowDefinitions="36,*,3,Auto">
+            <Panel Grid.Row="0">
+                <Panel WindowDecorationProperties.ElementRole="TitleBar" Background="Transparent" />
+                <TextBlock Text="Spectre Setup"
+                           Margin="14,0,0,0"
+                           VerticalAlignment="Center"
+                           FontSize="13"
+                           Foreground="{DynamicResource WbFgMutedBrush}" />
+                <controls:IconButton Classes="TitleBarButton Close"
+                                     HorizontalAlignment="Right"
+                                     Icon="X"
+                                     Click="Close_Click" />
+            </Panel>
+
+            <Grid Grid.Row="1" Margin="28,8,28,8">
+                <ScrollViewer IsVisible="{Binding IsLanguagePage}" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <ic:Lucide Icon="Globe" Width="64" Height="64" HorizontalAlignment="Center"
+                                   StrokeBrush="{DynamicResource WbFgBrush}" StrokeThickness="1.5" />
+                        <TextBlock Margin="0,16,0,18"
+                                   Text="{x:Static resources:Strings.Dialog_LanguageSelector_Header}"
+                                   FontSize="20" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource WbFgBrightBrush}" />
+                        <ListBox ItemsSource="{Binding Languages}"
+                                 SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}"
+                                 Width="380"
+                                 MaxHeight="320"
+                                 HorizontalAlignment="Center"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 Padding="0">
+                            <ListBox.Styles>
+                                <Style Selector="ListBoxItem">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="Margin" Value="0,0,0,6" />
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="CornerRadius" Value="8" />
+                                </Style>
+                                <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+                                    <Setter Property="Background" Value="Transparent" />
+                                </Style>
+                                <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                                    <Setter Property="Background" Value="Transparent" />
+                                </Style>
+                                <Style Selector="ListBoxItem:pointerover Border#Item">
+                                    <Setter Property="Background" Value="{DynamicResource WbRaisedBrush}" />
+                                </Style>
+                                <Style Selector="ListBoxItem:selected Border#Item">
+                                    <Setter Property="Background" Value="{DynamicResource WbAccentBrush}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource WbAccentBrush}" />
+                                </Style>
+                                <Style Selector="ListBoxItem:selected TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource WbOnAccentBrush}" />
+                                </Style>
+                            </ListBox.Styles>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:CompileBindings="False">
+                                    <Border x:Name="Item"
+                                            Padding="12,10"
+                                            CornerRadius="8"
+                                            BorderThickness="1"
+                                            Background="{DynamicResource WbSurfaceBrush}"
+                                            BorderBrush="{DynamicResource WbLineBrush}">
+                                        <TextBlock HorizontalAlignment="Center"
+                                                   Text="{Binding}"
+                                                   FontSize="14" />
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <ScrollViewer IsVisible="{Binding IsAppearancePage}" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" Margin="2,4,0,6">
+                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Classes="wb-label" Text="BACKGROUND" />
+                                <TextBlock Classes="wb-faint" Text="The whole interface takes its colours from the background you pick." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <RadioButton Classes="chip" GroupName="SetupBackgroundFilter" IsChecked="{Binding FilterAll, Mode=TwoWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Text="All" />
+                                        <TextBlock Classes="chip-count" Text="{Binding AllBackgrounds.Count}" />
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton Classes="chip" GroupName="SetupBackgroundFilter" IsChecked="{Binding FilterAnimated, Mode=TwoWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <ic:Lucide Icon="Sparkles" Width="12" Height="12" />
+                                        <TextBlock Text="Animated" />
+                                        <TextBlock Classes="chip-count" Text="{Binding AnimatedBackgroundCount}" />
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton Classes="chip" GroupName="SetupBackgroundFilter" IsChecked="{Binding FilterPlain, Mode=TwoWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Text="Plain" />
+                                        <TextBlock Classes="chip-count" Text="{Binding PlainBackgroundCount}" />
+                                    </StackPanel>
+                                </RadioButton>
+                            </StackPanel>
+                        </Grid>
+
+                        <ListBox Classes="wb-cards"
+                                 ItemsSource="{Binding BackgroundOptions}"
+                                 SelectedItem="{Binding SelectedBackground, Mode=TwoWay}"
+                                 AutoScrollToSelectedItem="False"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="3" />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="settings:BackgroundOption">
+                                    <Border Classes="pick-card" Cursor="Hand">
+                                        <StackPanel Spacing="9">
+                                            <Panel Height="118">
+                                                <Border CornerRadius="9" ClipToBounds="True">
+                                                    <controls:AnimatedBackground SceneId="{Binding Id}" IsPreview="True"
+                                                                                 IsAnimated="{Binding $parent[ListBoxItem].IsPointerOver}" />
+                                                </Border>
+                                                <Border Classes="pick-check" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="7"
+                                                        Width="22" Height="22" CornerRadius="11" Background="{DynamicResource WbAccentBrush}">
+                                                    <ic:Lucide Icon="Check" Width="12" Height="12" StrokeThickness="2.5"
+                                                               StrokeBrush="{DynamicResource WbOnAccentBrush}" />
+                                                </Border>
+                                            </Panel>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="3,0,3,2">
+                                                <StackPanel Spacing="1">
+                                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource WbFgBrightBrush}" />
+                                                        <Border Classes="anim-badge" IsVisible="{Binding IsAnimated}" VerticalAlignment="Center">
+                                                            <TextBlock Text="Animated" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Classes="wb-faint" Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <ItemsControl Grid.Column="1" ItemsSource="{Binding Swatches}" VerticalAlignment="Center">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Horizontal" Spacing="3" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="media:IBrush">
+                                                            <Ellipse Width="9" Height="9" Fill="{Binding}"
+                                                                     Stroke="{DynamicResource WbLineStrongBrush}" StrokeThickness="1" />
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <controls:OptionControl Header="Theme"
+                                                Description="System default, light, or dark.">
+                            <ComboBox MinWidth="200"
+                                      Margin="0"
+                                      ItemsSource="{Binding Themes}"
+                                      SelectedItem="{Binding Theme, Mode=TwoWay}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:CompileBindings="False">
+                                        <TextBlock Text="{Binding Converter={StaticResource EnumNameConverter}}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </controls:OptionControl>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <ScrollViewer IsVisible="{Binding IsMatchmakingPage}" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="8">
+                        <ic:Lucide Icon="Network" Width="64" Height="64" HorizontalAlignment="Center"
+                                   StrokeBrush="{DynamicResource WbFgBrush}" StrokeThickness="1.5" />
+                        <TextBlock Margin="0,8,0,0"
+                                   Text="{x:Static resources:Strings.Menu_Bootstrapper_Experimental_BetterMatchmaking_Title}"
+                                   FontSize="20" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource WbFgBrightBrush}" />
+                        <TextBlock Text="Automatically join the best region for you when launching through the browser."
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Margin="24,0,24,12"
+                                   Foreground="{DynamicResource WbFgMutedBrush}" />
+                        <controls:OptionControl Header="{x:Static resources:Strings.Menu_Bootstrapper_Experimental_BetterMatchmaking_Title}"
+                                                Description="Let Spectre decide which server you join. It picks the one closest to you, then the next closest if that region has no open server.">
+                            <ToggleSwitch IsChecked="{Binding EnableBetterMatchmaking, Mode=TwoWay}" />
+                        </controls:OptionControl>
+                        <controls:OptionControl Header="Region"
+                                                Description="Nearest uses the closest region. Pick another region to try that one first."
+                                                IsVisible="{Binding EnableBetterMatchmaking}">
+                            <ComboBox MinWidth="240"
+                                      ItemsSource="{Binding RegionChoices}"
+                                      SelectedItem="{Binding SelectedRegionChoice, Mode=TwoWay}"
+                                      IsEnabled="{Binding !IsLoadingRegions}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="integrations:RegionChoice">
+                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </controls:OptionControl>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <ScrollViewer IsVisible="{Binding IsShortcutsPage}" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="8">
+                        <ic:Lucide Icon="Link2" Width="64" Height="64" HorizontalAlignment="Center"
+                                   StrokeBrush="{DynamicResource WbFgBrush}" StrokeThickness="1.5" />
+                        <TextBlock Margin="0,8,0,0"
+                                   Text="{x:Static resources:Strings.Common_Shortcuts}"
+                                   FontSize="20" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource WbFgBrightBrush}" />
+                        <TextBlock Text="Choose which shortcuts to create. A desktop shortcut is on so you can launch Roblox from there."
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Margin="24,0,24,12"
+                                   Foreground="{DynamicResource WbFgMutedBrush}" />
+                        <UniformGrid Columns="2">
+                            <controls:OptionControl Header="{x:Static resources:Strings.Common_Shortcuts_Desktop}">
+                                <ToggleSwitch IsChecked="{Binding DesktopIconTask.NewState, Mode=TwoWay}" />
+                            </controls:OptionControl>
+                            <controls:OptionControl Header="{x:Static resources:Strings.Common_Shortcuts_StartMenu}"
+                                                    IsVisible="{Binding IsWindows}">
+                                <ToggleSwitch IsChecked="{Binding StartMenuIconTask.NewState, Mode=TwoWay}" />
+                            </controls:OptionControl>
+                        </UniformGrid>
+                        <TextBlock Margin="4,8,0,0"
+                                   Text="{x:Static resources:Strings.Menu_Shortcuts_Function_Description}"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource WbFgMutedBrush}" />
+                        <Grid ColumnDefinitions="*,*,*">
+                            <controls:OptionControl Grid.Column="0" Margin="0,0,4,0"
+                                                    Header="{x:Static resources:Strings.LaunchMenu_LaunchRoblox}">
+                                <ToggleSwitch IsChecked="{Binding PlayerIconTask.NewState, Mode=TwoWay}" />
+                            </controls:OptionControl>
+                            <controls:OptionControl Grid.Column="1" Margin="4,0"
+                                                    Header="{x:Static resources:Strings.LaunchMenu_LaunchRobloxStudio}">
+                                <ToggleSwitch IsChecked="{Binding StudioIconTask.NewState, Mode=TwoWay}" />
+                            </controls:OptionControl>
+                            <controls:OptionControl Grid.Column="2" Margin="4,0,0,0"
+                                                    Header="{x:Static resources:Strings.Common_Settings}">
+                                <ToggleSwitch IsChecked="{Binding SettingsIconTask.NewState, Mode=TwoWay}" />
+                            </controls:OptionControl>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <Grid IsVisible="{Binding IsFinishPage}" RowDefinitions="Auto,*">
+                    <StackPanel>
+                        <ic:Lucide Icon="PartyPopper" Width="64" Height="64" HorizontalAlignment="Center"
+                                   StrokeBrush="{DynamicResource WbFgBrush}" StrokeThickness="1.5" />
+                        <TextBlock Margin="0,16,0,0"
+                                   Text="Finished"
+                                   FontSize="20" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource WbFgBrightBrush}" />
+                        <TextBlock Margin="12,12,12,0"
+                                   Text="{Binding FinishLead}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource WbFgMutedBrush}" />
+                    </StackPanel>
+                    <Grid Grid.Row="1"
+                          VerticalAlignment="Bottom"
+                          RowDefinitions="Auto,Auto,Auto"
+                          ColumnDefinitions="*,*">
+                        <TextBlock Grid.Row="0" Grid.ColumnSpan="2"
+                                   Margin="0,0,0,12"
+                                   Text="Avoid the Roblox Player shortcut. If a browser launch does not open Spectre, launch Roblox with Spectre once from the desktop."
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource WbFgMutedBrush}" />
+                        <controls:CardAction Grid.Row="1" Grid.ColumnSpan="2"
+                                             Margin="0,0,0,8"
+                                             Header="{x:Static resources:Strings.LaunchMenu_LaunchRoblox}"
+                                             Icon="Gamepad2"
+                                             Command="{Binding LaunchRobloxCommand}" />
+                        <controls:CardAction Grid.Row="2" Grid.Column="0"
+                                             Margin="0,0,4,0"
+                                             Header="{x:Static resources:Strings.Common_Settings}"
+                                             Icon="Settings"
+                                             Command="{Binding OpenSettingsCommand}" />
+                        <controls:CardAction Grid.Row="2" Grid.Column="1"
+                                             Margin="4,0,0,0"
+                                             Header="GitHub"
+                                             Icon="GitBranch"
+                                             Command="{x:Static gv:GlobalViewModel.OpenWebpageCommand}"
+                                             CommandParameter="https://github.com/lec1e/Spectre" />
+                    </Grid>
+                </Grid>
+            </Grid>
+
+            <ProgressBar Grid.Row="2"
+                         Minimum="0"
+                         Maximum="1"
+                         Value="{Binding Progress}"
+                         Height="3"
+                         Foreground="{DynamicResource WbAccentBrush}"
+                         Background="Transparent" />
+
+            <Border Grid.Row="3"
+                    Padding="18,14"
+                    Background="{DynamicResource WbSurfaceBrush}"
+                    BorderBrush="{DynamicResource WbLineBrush}"
+                    BorderThickness="0,1,0,0">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Button Width="96"
+                            Content="Back"
+                            Command="{Binding BackCommand}"
+                            IsEnabled="{Binding CanGoBack}" />
+                    <Button Grid.Column="2"
+                            Width="96"
+                            Content="{Binding NextText}"
+                            Command="{Binding NextCommand}" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Panel>
+</base:AvaloniaWindow>

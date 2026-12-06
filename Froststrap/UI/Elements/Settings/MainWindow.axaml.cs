@@ -28,6 +28,7 @@ namespace Froststrap.UI.Elements.Settings
         private static Models.Persistable.WindowState State => App.State.Prop.SettingsWindow;
         private readonly MainWindowViewModel? _viewModel;
 
+        private bool _suppressClosePrompt;
         private Border? _currentNotification;
         private CancellationTokenSource? _notificationCts;
         private bool _isAnimatingOut = false;
@@ -873,8 +874,20 @@ namespace Froststrap.UI.Elements.Settings
 
         #region Event Handlers
 
+        public void ReloadForLanguage()
+        {
+            _suppressClosePrompt = true;
+            SaveCurrentPage();
+            var next = new MainWindow(false);
+            next.Show();
+            Close();
+        }
+
         private async void MainWindow_Closing(object? sender, CancelEventArgs e)
         {
+            if (_suppressClosePrompt)
+                return;
+
             if (MainWindowViewModel.HasUnsavedChanges)
             {
                 e.Cancel = true;
@@ -905,7 +918,8 @@ namespace Froststrap.UI.Elements.Settings
 
         private void MainWindow_Closed(object? sender, EventArgs e)
         {
-            Instance = null;
+            if (Instance == this)
+                Instance = null;
             App.Logger.WriteLine("MainWindow", "Settings window closed");
         }
 

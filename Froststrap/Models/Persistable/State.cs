@@ -4,6 +4,9 @@
     {
         public bool TestModeWarningShown { get; set; } = false;
 
+        // Missing on older installs, so the first launch after this build shows setup once.
+        public bool IsFirstLaunch { get; set; } = true;
+
         public bool IgnoreOutdatedChannel { get; set; } = false;
 
         public bool PromptWebView2Install { get; set; } = true;

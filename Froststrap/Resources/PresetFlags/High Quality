@@ -1,6 +1,8 @@
 {
   "DFFlagDisableDPIScale": "True",
   "DFIntDebugFRMQualityLevelOverride": "21",
+  "DFFlagTextureQualityOverrideEnabled": "True",
+  "DFIntTextureQualityOverride": "3",
   "FFlagHandleAltEnterFullscreenManually": "False",
   "FIntDebugForceMSAASamples": "4"
 }

@@ -59191,69 +59191,6 @@ var CONSTANTS_CameraPresetsUtility = {
   UPVECTOR_ORENTATION_TRESHOLD: -60 / 100,
   AVATAR_ROTATION_DEGREE: 15
 };
-function getCorners(cframe, size) {
-  const halfX = size.X / 2;
-  const halfY = size.Y / 2;
-  const halfZ = size.Z / 2;
-  return [
-    cframe.multiply(new CFrame(halfX, halfY, halfZ)),
-    cframe.multiply(new CFrame(halfX, halfY, -halfZ)),
-    cframe.multiply(new CFrame(-halfX, halfY, halfZ)),
-    cframe.multiply(new CFrame(-halfX, halfY, -halfZ)),
-    cframe.multiply(new CFrame(halfX, -halfY, halfZ)),
-    cframe.multiply(new CFrame(halfX, -halfY, -halfZ)),
-    cframe.multiply(new CFrame(-halfX, -halfY, halfZ)),
-    cframe.multiply(new CFrame(-halfX, -halfY, -halfZ))
-  ];
-}
-function getLower(a, b) {
-  return new Vector3(a.X < b.X ? a.X : b.X, a.Y < b.Y ? a.Y : b.Y, a.Z < b.Z ? a.Z : b.Z);
-}
-function getHigher(a, b) {
-  return new Vector3(a.X > b.X ? a.X : b.X, a.Y > b.Y ? a.Y : b.Y, a.Z > b.Z ? a.Z : b.Z);
-}
-function getExtents(cframe, parts) {
-  const inverseCF = cframe.inverse();
-  let lowerExtents = new Vector3(1e6, 1e6, 1e6);
-  let higherExtents = new Vector3(-1e6, -1e6, -1e5);
-  for (const child of parts) if (child.createWrapper()?.IsA("BasePart")) {
-    const partCF = child.Prop("CFrame");
-    const partSize = child.Prop("Size");
-    const corners = getCorners(inverseCF.multiply(partCF), partSize);
-    for (const corner of corners) {
-      lowerExtents = getLower(lowerExtents, new Vector3().fromVec3(corner.Position));
-      higherExtents = getHigher(higherExtents, new Vector3().fromVec3(corner.Position));
-    }
-  }
-  return [lowerExtents, higherExtents];
-}
-function getExtentsWorld(rig) {
-  const rigParts = [];
-  for (const child of rig.GetDescendants()) if (child.createWrapper()?.IsA("BasePart") && !(child.Prop("Name") === "HumanoidRootPart")) rigParts.push(child);
-  return getExtents(new CFrame(), rigParts);
-}
-function getExtentsCenter(extents) {
-  return extents[1].minus(extents[0]).divide(new Vector3(2, 2, 2)).add(extents[0]);
-}
-function zoomExtents(cameraCFrame, modelCFrame, modelSize, targetFOV, distanceScale, sizeType = "calculate") {
-  let largestSize = Math.max(modelSize.X, modelSize.Y, modelSize.Z);
-  if (sizeType === "calculate") largestSize = modelSize.magnitude() / 2 / Math.sin(rad(targetFOV / 2));
-  const fovMultiplier = sizeType === "largestAxis" ? 70 / targetFOV : 1;
-  const lookDir = multiply(normalize(minus(cameraCFrame.Position, modelCFrame.Position)), [
-    distanceScale,
-    distanceScale,
-    distanceScale
-  ]);
-  cameraCFrame.Position = add(modelCFrame.Position, multiply(multiply(lookDir, [
-    largestSize,
-    largestSize,
-    largestSize
-  ]), [
-    fovMultiplier,
-    fovMultiplier,
-    fovMultiplier
-  ]));
-}
 var BackgroundRenderer = class {
   auth;
   avatarCyclorama;
@@ -59929,67 +59866,6 @@ var OutfitRenderer = class {
     this.backgroundRenderer.destroy();
   }
 };
-function getThumbnailCamera(model) {
-  const thumbnailCamera = model.FindFirstChild("ThumbnailCamera");
-  if (thumbnailCamera && thumbnailCamera.IsA("Camera")) return thumbnailCamera;
-  const camera = new Instance("Camera");
-  const thumbnailConfiguration = model.FindFirstChild("ThumbnailConfiguration");
-  if (thumbnailConfiguration) {
-    const thumbnailCameraTarget = thumbnailConfiguration.FindFirstChild("ThumbnailCameraTarget");
-    if (thumbnailCameraTarget && thumbnailCameraTarget.IsA("ObjectValue")) {
-      const targetInstance = thumbnailCameraTarget.Prop("Value");
-      if (targetInstance && targetInstance.IsA("BasePart")) {
-        const targetCF = targetInstance.PropOrDefault("CFrame", new CFrame());
-        const thumbnailCameraValue = thumbnailConfiguration.FindFirstChild("ThumbnailCameraValue");
-        if (thumbnailCameraValue && thumbnailCameraValue.IsA("CFrameValue")) {
-          const cf = thumbnailCameraValue.PropOrDefault("Value", new CFrame());
-          const resultCF = targetCF.multiply(cf);
-          camera.setProperty("FieldOfView", 70);
-          camera.setProperty("CFrame", resultCF);
-          return camera;
-        }
-      }
-    }
-  }
-  let rootPart = model.PropOrDefault("PrimaryPart", void 0);
-  if (!rootPart) rootPart = model.FindFirstChildOfClass("Part");
-  if (!rootPart) rootPart = model.FindFirstChildOfClass("MeshPart");
-  if (!rootPart) return camera;
-  const rootPartCF = rootPart.PropOrDefault("CFrame", new CFrame()).clone();
-  const worldExtents = getExtentsWorld(model);
-  if (!worldExtents) return camera;
-  const extentsSize = worldExtents[1].minus(worldExtents[0]);
-  rootPartCF.Position = getExtentsCenter(worldExtents).toVec3();
-  let lookVector = rootPartCF.lookVector();
-  if (Math.abs(lookVector[1]) > 0.95) lookVector = [
-    0,
-    0,
-    -1
-  ];
-  else {
-    lookVector[1] = 0;
-    lookVector = normalize(lookVector);
-  }
-  let lookCF = CFrame.lookAt([
-    0,
-    0,
-    0
-  ], lookVector);
-  lookCF = lookCF.multiply(CFrame.fromEulerAngles(0, 0, rad(45)));
-  lookCF = lookCF.multiply(CFrame.fromEulerAngles(rad(35), 0, 0));
-  lookCF = lookCF.multiply(CFrame.fromEulerAngles(0, 0, 0));
-  lookVector = lookCF.lookVector();
-  lookCF.Position = add(rootPartCF.Position, multiply([
-    10,
-    10,
-    10
-  ], lookVector));
-  lookCF = CFrame.lookAt(lookCF.Position, rootPartCF.Position);
-  const cameraCF = lookCF.clone();
-  zoomExtents(cameraCF, rootPartCF, extentsSize, 70, 1);
-  camera.setProperty("CFrame", cameraCF);
-  return camera;
-}
 
 // viewer.mjs
 FLAGS.ONLINE_ASSETS = true;
@@ -60157,7 +60033,7 @@ async function showOutfit(data) {
 async function showItem(data) {
   cameraHeld = false;
   framingItem = true;
-  setGround(true);
+  setGround(false);
   dropOutfit();
   clearMesh();
   clearItem();
@@ -60179,7 +60055,7 @@ async function showItem(data) {
   }
   itemRoot = root;
   RBXRenderer.addInstance(accessory, auth);
-  frameAccessory(accessory);
+  settleFrame();
   RBXRenderer.animateAll(false);
   post({ kind: "status", state: "shown" });
 }
@@ -60200,8 +60076,8 @@ async function showModel(data) {
   const shown = root.FindFirstChildOfClass("Model") || root.FindFirstChildOfClass("Accessory") || root.FindFirstChildOfClass("MeshPart") || root;
   itemRoot = root;
   RBXRenderer.addInstance(shown, auth);
-  frameCamera(shown, 512);
   framingItem = true;
+  settleFrame();
   RBXRenderer.animateAll(false);
   post({ kind: "status", state: "shown" });
 }
@@ -60276,7 +60152,7 @@ async function showTexturedMesh(data) {
     throw new Error("This model has no 3D mesh.");
   shownMesh = group;
   RBXRenderer.firstScene.scene.add(group);
-  frameMesh(group, meshShot);
+  settleFrame();
   RBXRenderer.animateAll(false);
   post({ kind: "status", state: "shown" });
 }
@@ -60392,6 +60268,106 @@ function materialMap(mtl, textures) {
   }
   return map;
 }
+function meshWorldBounds() {
+  const scene = RBXRenderer.firstScene;
+  const root = scene?.scene;
+  if (!root?.traverse)
+    return null;
+  const skip = new Set([scene.plane, scene.shadowPlane].filter(Boolean));
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  let found = false;
+  root.traverse((child) => {
+    if (skip.has(child) || !child.geometry?.computeBoundingBox)
+      return;
+    const name = String(child.name || "").toLowerCase();
+    if (name.includes("plane") || name.includes("ground") || name.includes("shadow"))
+      return;
+    child.geometry.computeBoundingBox();
+    const box = child.geometry.boundingBox;
+    if (!box?.min || !box?.max)
+      return;
+    child.updateWorldMatrix?.(true, false);
+    const matrix = child.matrixWorld?.elements;
+    const corners = [
+      [box.min.x, box.min.y, box.min.z],
+      [box.min.x, box.min.y, box.max.z],
+      [box.min.x, box.max.y, box.min.z],
+      [box.min.x, box.max.y, box.max.z],
+      [box.max.x, box.min.y, box.min.z],
+      [box.max.x, box.min.y, box.max.z],
+      [box.max.x, box.max.y, box.min.z],
+      [box.max.x, box.max.y, box.max.z]
+    ];
+    for (const [x, y, z] of corners) {
+      let px = x, py = y, pz = z;
+      if (matrix) {
+        px = matrix[0] * x + matrix[4] * y + matrix[8] * z + matrix[12];
+        py = matrix[1] * x + matrix[5] * y + matrix[9] * z + matrix[13];
+        pz = matrix[2] * x + matrix[6] * y + matrix[10] * z + matrix[14];
+      }
+      minX = Math.min(minX, px);
+      minY = Math.min(minY, py);
+      minZ = Math.min(minZ, pz);
+      maxX = Math.max(maxX, px);
+      maxY = Math.max(maxY, py);
+      maxZ = Math.max(maxZ, pz);
+      found = true;
+    }
+  });
+  if (!found || maxX - minX > 500 || maxY - minY > 500 || maxZ - minZ > 500)
+    return null;
+  return { minX, minY, minZ, maxX, maxY, maxZ };
+}
+function fitShown(fill2 = 0.62) {
+  if (!framingItem || cameraHeld)
+    return;
+  const bounds = meshWorldBounds();
+  if (!bounds)
+    return;
+  const controls = RBXRenderer.getRendererControls();
+  const camera = RBXRenderer.firstScene.camera;
+  if (!controls || !camera)
+    return;
+  const centerX = (bounds.minX + bounds.maxX) / 2;
+  const centerY = (bounds.minY + bounds.maxY) / 2;
+  const centerZ = (bounds.minZ + bounds.maxZ) / 2;
+  const height = Math.max(0.05, bounds.maxY - bounds.minY);
+  const width = Math.max(0.05, bounds.maxX - bounds.minX);
+  const depth = Math.max(0.05, bounds.maxZ - bounds.minZ);
+  const aspect2 = camera.aspect > 0.2 && camera.aspect < 5 ? camera.aspect : 0.72;
+  const tangent = Math.tan(viewerFieldOfView * Math.PI / 360);
+  const span = Math.max(height, width, depth);
+  const distance2 = Math.max(height / 2 / tangent, Math.max(width, depth) / 2 / (tangent * aspect2), span) / fill2;
+  const eye = [0.42, 0.16, 1];
+  const length = Math.hypot(eye[0], eye[1], eye[2]);
+  camera.fov = viewerFieldOfView;
+  controls.target.set(centerX, centerY, centerZ);
+  camera.position.set(
+    centerX + eye[0] / length * distance2,
+    centerY + eye[1] / length * distance2,
+    centerZ + eye[2] / length * distance2
+  );
+  camera.near = Math.max(distance2 / 200, 0.01);
+  camera.far = Math.max(distance2 * 20, 50);
+  camera.lookAt(controls.target);
+  camera.updateProjectionMatrix();
+  controls.update();
+  controls.minDistance = Math.max(distance2 * 0.25, 0.15);
+  controls.maxDistance = Math.max(distance2 * 8, 8);
+}
+function settleFrame() {
+  const started = performance.now();
+  const again = () => {
+    if (!framingItem)
+      return;
+    fitShown();
+    wake();
+    if (performance.now() - started < 3500)
+      requestAnimationFrame(again);
+  };
+  requestAnimationFrame(again);
+}
 function frameMesh(group, shot) {
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
@@ -60436,37 +60412,6 @@ function frameMesh(group, shot) {
   camera.updateProjectionMatrix();
   controls.update();
   controls.maxDistance = Math.max(span * 8, 20);
-}
-function frameAccessory(accessory) {
-  const thumbnail = getThumbnailCamera(accessory);
-  const frame2 = thumbnail?.Prop?.("CFrame");
-  const framedFieldOfView = Number(thumbnail?.PropOrDefault?.("FieldOfView", 70)) || 70;
-  const handle = accessory.FindFirstChild("Handle");
-  const position = handle?.Prop?.("Position");
-  if (thumbnail && thumbnail !== accessory.FindFirstChild("ThumbnailCamera"))
-    thumbnail.Destroy?.();
-  if (!frame2?.Position || !position)
-    return;
-  const eye = frame2.Position;
-  const target = [position.X ?? position[0], position.Y ?? position[1], position.Z ?? position[2]];
-  placeCamera(eye, target, framedFieldOfView);
-}
-function placeCamera(eye, target, framedFieldOfView) {
-  const controls = RBXRenderer.getRendererControls();
-  const camera = RBXRenderer.firstScene.camera;
-  if (!controls)
-    return;
-  const scale = Math.tan(framedFieldOfView * Math.PI / 360) / Math.tan(viewerFieldOfView * Math.PI / 360);
-  controls.target.set(target[0], target[1], target[2]);
-  camera.fov = viewerFieldOfView;
-  camera.position.set(
-    target[0] + (eye[0] - target[0]) * scale,
-    target[1] + (eye[1] - target[1]) * scale,
-    target[2] + (eye[2] - target[2]) * scale
-  );
-  camera.lookAt(controls.target);
-  camera.updateProjectionMatrix();
-  controls.update();
 }
 async function apply(data) {
   if (!ready) {
@@ -60708,7 +60653,9 @@ async function boot() {
     }
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    if (shownMesh && !cameraHeld)
+    if (framingItem && !cameraHeld)
+      fitShown();
+    else if (shownMesh && !cameraHeld)
       frameMesh(shownMesh, meshShot);
     else
       frameCamera(renderer?.currentRig);

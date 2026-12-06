@@ -1,11 +1,16 @@
 {
-  "DFIntCSGLevelOfDetailSwitchingDistanceL34": "1000",
-  "DFIntCSGLevelOfDetailSwitchingDistanceL23": "666",
-  "DFIntCSGLevelOfDetailSwitchingDistanceL12": "333",
-  "DFIntCSGLevelOfDetailSwitchingDistance": "1333",
+  "DFIntCSGLevelOfDetailSwitchingDistance": "400",
+  "DFIntCSGLevelOfDetailSwitchingDistanceL12": "700",
+  "DFIntCSGLevelOfDetailSwitchingDistanceL23": "1100",
+  "DFIntCSGLevelOfDetailSwitchingDistanceL34": "1600",
+  "DFIntDebugFRMQualityLevelOverride": "10",
+  "DFFlagTextureQualityOverrideEnabled": "True",
+  "DFIntTextureQualityOverride": "1",
   "FFlagHandleAltEnterFullscreenManually": "False",
-  "FIntGrassMovementReducedMotionFactor": "0",
-  "FIntDebugForceMSAASamples": "1",
-  "FIntFRMMaxGrassDistance": "0",
-  "FIntFRMMinGrassDistance": "0"
+  "FFlagDebugGraphicsPreferD3D11": "True",
+  "DFFlagDisableDPIScale": "True",
+  "FIntGrassMovementReducedMotionFactor": "3",
+  "FIntDebugForceMSAASamples": "2",
+  "FIntFRMMaxGrassDistance": "120",
+  "FIntFRMMinGrassDistance": "40"
 }

@@ -1,6 +1,7 @@
 ﻿using Avalonia.Controls;
 using Froststrap.Integrations;
 using Froststrap.UI.Elements.Dialogs;
+using Froststrap.UI.Elements.Setup;
 
 namespace Froststrap
 {
@@ -62,11 +63,6 @@ namespace Froststrap
                 App.Logger.WriteLine(LOG_IDENT, "Opening uninstaller");
                 await LaunchUninstaller();
             }
-            else if (App.LaunchSettings.MenuFlag.Active || App.LaunchSettings.PageFlag.Active)
-            {
-                App.Logger.WriteLine(LOG_IDENT, "Opening settings");
-                LaunchSettings();
-            }
             else if (App.LaunchSettings.WatcherFlag.Active)
             {
                 App.Logger.WriteLine(LOG_IDENT, "Opening watcher");
@@ -76,6 +72,18 @@ namespace Froststrap
             {
                 App.Logger.WriteLine(LOG_IDENT, "Opening background updater");
                 LaunchBackgroundUpdater();
+            }
+            else if (App.State.Prop.IsFirstLaunch
+                && !App.LaunchSettings.QuietFlag.Active
+                && !App.LaunchSettings.UpgradeFlag.Active)
+            {
+                App.Logger.WriteLine(LOG_IDENT, "First launch, opening setup");
+                LaunchSetup();
+            }
+            else if (App.LaunchSettings.MenuFlag.Active || App.LaunchSettings.PageFlag.Active)
+            {
+                App.Logger.WriteLine(LOG_IDENT, "Opening settings");
+                LaunchSettings();
             }
             else if (App.LaunchSettings.RobloxLaunchMode != LaunchMode.None)
             {
@@ -203,6 +211,32 @@ namespace Froststrap
 
                 App.Terminate();
             }
+        }
+
+        public static void LaunchSetup()
+        {
+            var window = new SetupWindow();
+
+            window.Closed += (_, _) =>
+            {
+                App.State.Prop.IsFirstLaunch = false;
+                App.State.Save();
+                App.Settings.Save();
+
+                foreach (var pair in App.PendingSettingTasks.ToArray())
+                {
+                    if (!pair.Key.StartsWith("Shortcut.", StringComparison.Ordinal) || !pair.Value.Changed)
+                        continue;
+
+                    App.Logger.WriteLine("LaunchHandler::LaunchSetup", $"Executing {pair.Key}");
+                    pair.Value.Execute();
+                    App.PendingSettingTasks.Remove(pair.Key);
+                }
+
+                ProcessNextAction(window.CloseAction);
+            };
+
+            window.Show();
         }
 
         public static void LaunchMenu()

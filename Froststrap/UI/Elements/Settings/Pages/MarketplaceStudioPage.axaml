@@ -12,9 +12,7 @@
     </Style>
   </UserControl.Styles>
   <controls:FitHost>
-    <Grid RowDefinitions="Auto,*">
-      <controls:AccountStrip />
-      <Grid Grid.Row="1" ColumnDefinitions="188,*,280" ColumnSpacing="12">
+    <Grid ColumnDefinitions="188,*,280" ColumnSpacing="12">
         <Border Background="{DynamicResource WbFillBrush}" BorderBrush="{DynamicResource WbLineStrongBrush}" BorderThickness="1" CornerRadius="16" Padding="8">
           <controls:WheelScroll>
             <ItemsControl ItemsSource="{Binding Categories}">
@@ -35,7 +33,7 @@
           </controls:WheelScroll>
         </Border>
 
-        <Border Grid.Column="1" Background="{DynamicResource WbFillBrush}" BorderBrush="{DynamicResource WbLineStrongBrush}" BorderThickness="1" CornerRadius="16" Padding="12">
+        <Border Grid.Column="1" Background="#16161a" BorderBrush="{DynamicResource WbLineStrongBrush}" BorderThickness="1" CornerRadius="16" Padding="12">
           <Grid RowDefinitions="Auto,Auto,*,Auto">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
               <TextBox PlaceholderText="Search Marketplace" Text="{Binding Keyword}" KeyDown="SearchKey" />
@@ -51,16 +49,17 @@
               <ItemsControl ItemsSource="{Binding Items}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
-                    <WrapPanel />
+                    <controls:TileWrap MinItemWidth="148" Gap="8" />
                   </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:MarketplaceItemRow">
-                    <Button Width="132" Height="176" Margin="0,0,8,8" Padding="8"
+                    <Button MinHeight="168" Padding="8" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
                             Command="{Binding $parent[UserControl].((vm:MarketplaceStudioViewModel)DataContext).SelectItemCommand}"
                             CommandParameter="{Binding Id}">
                       <StackPanel Spacing="6">
-                        <Border Height="84" CornerRadius="8" ClipToBounds="True" Background="#121216">
+                        <Border Height="84" CornerRadius="8" ClipToBounds="True" Background="#0c0c0e" HorizontalAlignment="Stretch">
                           <Image Source="{Binding Image}" Stretch="Uniform" />
                         </Border>
                         <TextBlock Text="{Binding Name}" FontSize="12" TextWrapping="Wrap" MaxHeight="32" TextTrimming="CharacterEllipsis" />
@@ -75,12 +74,16 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </controls:WheelScroll>
-            <TextBlock Grid.Row="3" Text="{Binding Status}" Opacity="0.65" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
+            <TextBlock Grid.Row="3" Text="{Binding Status}" Opacity="0.65" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+                       IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </Grid>
         </Border>
 
         <Border Grid.Column="2" Background="#121216" BorderBrush="{DynamicResource WbLineStrongBrush}" BorderThickness="1" CornerRadius="16" Padding="12">
-          <Grid RowDefinitions="Auto,Auto,*,Auto">
+          <Grid>
+            <TextBlock Text="Select an item" FontSize="16" FontWeight="SemiBold"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasItem}" />
+            <Grid RowDefinitions="Auto,Auto,*,Auto" IsVisible="{Binding HasItem}">
             <Border Height="180" CornerRadius="12" ClipToBounds="True" Background="#0c0c0e">
               <Image Source="{Binding PreviewImage}" Stretch="Uniform" />
             </Border>
@@ -97,9 +100,9 @@
               <Button Content="Buy" Classes="accent" HorizontalAlignment="Stretch" MinHeight="36"
                       Command="{Binding BuyCommand}" IsVisible="{Binding CanBuy}" />
             </StackPanel>
+            </Grid>
           </Grid>
         </Border>
       </Grid>
-    </Grid>
   </controls:FitHost>
 </UserControl>

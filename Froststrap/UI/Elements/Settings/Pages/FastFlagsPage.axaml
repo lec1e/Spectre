@@ -35,12 +35,26 @@
                 <ToggleSwitch IsChecked="{Binding ResetConfiguration, Mode=TwoWay}" />
             </controls:OptionControl>
 
+            <controls:OptionControl
+                Header="PC preset"
+                Description="Roblox only applies its allowlisted graphics flags. Choose one to set that list for this PC.">
+                <ComboBox
+                    MinWidth="200"
+                    Margin="0"
+                    PlaceholderText="Choose a preset"
+                    ItemsSource="{Binding PcPresets}"
+                    SelectedItem="{Binding SelectedPcPreset, Mode=TwoWay}" />
+            </controls:OptionControl>
+
+            <TextBlock Text="{Binding PresetNote}" FontSize="12" Opacity="0.75" TextWrapping="Wrap" Margin="4,0,0,8"
+                       IsVisible="{Binding PresetNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
             <TextBlock
                 Text="{x:Static resources:Strings.Common_Presets}"
                 FontSize="12"
                 FontWeight="SemiBold"
                 Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                Margin="0,20,0,8"
+                Margin="0,12,0,8"
                 Opacity="1" />
 
             <controls:OptionControl
@@ -48,7 +62,6 @@
                 Description="{x:Static resources:Strings.Menu_FastFlags_Presets_MSAA_Description}">
                 <ComboBox
                     Margin="0"
-                    Padding="10,5"
                     MinWidth="200"
                     ItemsSource="{Binding MSAALevels.Keys, Mode=OneTime}"
                     SelectedItem="{Binding SelectedMSAALevel, Mode=TwoWay}">
@@ -131,7 +144,6 @@
                 <ComboBox
                     MinWidth="200"
                     Margin="0"
-                    Padding="10,5"
                     ItemsSource="{Binding RenderingModes.Keys, Mode=OneTime}"
                     SelectedItem="{Binding SelectedRenderingMode, Mode=TwoWay}">
                     <ComboBox.ItemTemplate>
@@ -149,7 +161,6 @@
                 <ComboBox
                     MinWidth="200"
                     Margin="0"
-                    Padding="10,5"
                     ItemsSource="{Binding QualityLevels.Keys, Mode=OneTime}"
                     SelectedItem="{Binding SelectedQualityLevel, Mode=TwoWay}">
                     <ComboBox.ItemTemplate>
@@ -163,7 +174,7 @@
             <controls:OptionControl
                 Header="{x:Static resources:Strings.Menu_FastFlags_Presets_TextureQuality_Title}"
                 Description="{x:Static resources:Strings.Menu_FastFlags_Presets_TextureQuality_Description}">
-                <ComboBox Width="200" Margin="5,0,0,0" Padding="10,5,10,5" ItemsSource="{Binding TextureQualities.Keys, Mode=OneTime}" SelectedItem="{Binding SelectedTextureQuality, Mode=TwoWay}">
+                <ComboBox Width="200" Margin="5,0,0,0" ItemsSource="{Binding TextureQualities.Keys, Mode=OneTime}" SelectedItem="{Binding SelectedTextureQuality, Mode=TwoWay}">
                     <ComboBox.ItemTemplate>
                         <DataTemplate>
                             <TextBlock Text="{Binding ., Converter={StaticResource EnumNameConverter}}" />

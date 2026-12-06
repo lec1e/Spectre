@@ -1,5 +1,6 @@
 ﻿using Froststrap.Enums.FlagPresets;
 using LucideAvalonia.Enum;
+using System.Reflection;
 
 namespace Froststrap
 {
@@ -126,6 +127,58 @@ namespace Froststrap
         };
 
         public bool suspendUndoSnapshot = false;
+
+        public static readonly string[] GraphicsPresetKeys =
+        [
+            "DFFlagDebugPauseVoxelizer",
+            "DFIntCSGLevelOfDetailSwitchingDistance",
+            "DFIntCSGLevelOfDetailSwitchingDistanceL12",
+            "DFIntCSGLevelOfDetailSwitchingDistanceL23",
+            "DFIntCSGLevelOfDetailSwitchingDistanceL34",
+            "DFIntDebugFRMQualityLevelOverride",
+            "DFFlagTextureQualityOverrideEnabled",
+            "DFIntTextureQualityOverride",
+            "FFlagHandleAltEnterFullscreenManually",
+            "FFlagDebugSkyGray",
+            "FFlagDebugGraphicsPreferD3D11",
+            "FFlagDebugGraphicsPreferVulkan",
+            "FFlagDebugGraphicsPreferOpenGL",
+            "DFFlagDisableDPIScale",
+            "FIntGrassMovementReducedMotionFactor",
+            "FIntDebugForceMSAASamples",
+            "FIntFRMMaxGrassDistance",
+            "FIntFRMMinGrassDistance"
+        ];
+
+        public void ApplyGraphicsPreset(string? resourceName)
+        {
+            var chosen = string.IsNullOrWhiteSpace(resourceName) ? [] : ReadGraphicsPreset(resourceName);
+            suspendUndoSnapshot = true;
+            SaveUndoSnapshot();
+            foreach (var key in GraphicsPresetKeys)
+                SetValue(key, chosen.TryGetValue(key, out var value) ? value : null);
+            suspendUndoSnapshot = false;
+            Save();
+        }
+
+        private static Dictionary<string, string> ReadGraphicsPreset(string name)
+        {
+            var assembly = Assembly.GetExecutingAssembly();
+            var fullName = "Froststrap.Resources.PresetFlags." + name;
+            var resource = assembly.GetManifestResourceNames().FirstOrDefault(item => item.Equals(fullName, StringComparison.OrdinalIgnoreCase))
+                ?? throw new FileNotFoundException($"Preset '{name}' was not found.");
+            using var stream = assembly.GetManifestResourceStream(resource)!;
+            var parsed = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(stream) ?? [];
+            var values = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var pair in parsed)
+            {
+                var value = pair.Value.ValueKind == JsonValueKind.String ? pair.Value.GetString() : pair.Value.ToString();
+                if (!string.IsNullOrWhiteSpace(value))
+                    values[pair.Key] = value;
+            }
+
+            return values;
+        }
 
         public void SetValue(string key, object? value)
         {

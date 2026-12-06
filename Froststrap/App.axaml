@@ -69,6 +69,8 @@
             <FontFamily x:Key="BuilderIconsRegular">avares://Spectre/Resources/Fonts#BuilderIcons-Regular</FontFamily>
             <FontFamily x:Key="BuilderIconsFilled">avares://Spectre/Resources/Fonts#BuilderIcons-Filled</FontFamily>
 
+            <Thickness x:Key="ComboBoxPadding">12,0,8,0</Thickness>
+            <Thickness x:Key="ComboBoxItemThemePadding">12,0,12,0</Thickness>
             <CornerRadius x:Key="WbRadius">8</CornerRadius>
             <CornerRadius x:Key="WbRadiusSmall">6</CornerRadius>
             <CornerRadius x:Key="WbRadiusLarge">12</CornerRadius>

@@ -14,7 +14,9 @@ public sealed class AccountsViewModel : NotifyPropertyChangedViewModel
     private string _userId = "";
     private string _presence = "Offline";
     private string _robux = "R$ —";
-    private string _counts = "";
+    private string _friends = "0";
+    private string _followers = "0";
+    private string _following = "0";
     private string _about = "";
     private string _joined = "";
     private string _accountAge = "";
@@ -39,7 +41,9 @@ public sealed class AccountsViewModel : NotifyPropertyChangedViewModel
     public string UserIdText { get => _userId; private set => SetProperty(ref _userId, value); }
     public string Presence { get => _presence; private set => SetProperty(ref _presence, value); }
     public string Robux { get => _robux; private set => SetProperty(ref _robux, value); }
-    public string Counts { get => _counts; private set => SetProperty(ref _counts, value); }
+    public string Friends { get => _friends; private set => SetProperty(ref _friends, value); }
+    public string Followers { get => _followers; private set => SetProperty(ref _followers, value); }
+    public string Following { get => _following; private set => SetProperty(ref _following, value); }
     public string About { get => _about; private set => SetProperty(ref _about, value); }
     public string Joined { get => _joined; private set => SetProperty(ref _joined, value); }
     public string AccountAge { get => _accountAge; private set => SetProperty(ref _accountAge, value); }
@@ -68,7 +72,9 @@ public sealed class AccountsViewModel : NotifyPropertyChangedViewModel
             UserIdText = "ID: " + profile.UserId;
             Presence = profile.Presence;
             Robux = profile.Robux;
-            Counts = $"{profile.Friends} friends    {profile.Followers} followers    {profile.Following} following";
+            Friends = string.IsNullOrWhiteSpace(profile.Friends) ? "0" : profile.Friends;
+            Followers = string.IsNullOrWhiteSpace(profile.Followers) ? "0" : profile.Followers;
+            Following = string.IsNullOrWhiteSpace(profile.Following) ? "0" : profile.Following;
             About = profile.About;
             Joined = profile.Joined;
             AccountAge = profile.AccountAge;
