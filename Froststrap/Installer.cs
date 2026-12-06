@@ -12,8 +12,65 @@ namespace Froststrap
         /// </summary>
         private const bool OpenReleaseNotes = false;
 
-        private static string DesktopShortcut => Path.Combine(Paths.Desktop, $"{App.ProjectName}.lnk");
-        private static string StartMenuShortcut => Path.Combine(Paths.WindowsStartMenu, $"{App.ProjectName}.lnk");
+        private static string DesktopShortcut => Path.Combine(Paths.Desktop, $"{App.BrandName}.lnk");
+        private static string StartMenuShortcut => Path.Combine(Paths.WindowsStartMenu, $"{App.BrandName}.lnk");
+
+        /// <summary>
+        /// Keeps the window title and shortcuts on Spectre. The data folder stays Eclipse.
+        /// </summary>
+        public static void PresentAsSpectre()
+        {
+            var title = App.Settings.Prop.BootstrapperTitle;
+            if (string.IsNullOrWhiteSpace(title) || title is "Eclipse" or "Eclipse-QA" or "Froststrap" or "Bloxstrap" or "FROSTBITE")
+            {
+                App.Settings.Prop.BootstrapperTitle = App.BrandName;
+                App.Settings.Save();
+            }
+
+            if (!OperatingSystem.IsWindows())
+                return;
+
+            try
+            {
+                ReplaceLegacyShortcut(Paths.Desktop);
+                ReplaceLegacyShortcut(Paths.WindowsStartMenu);
+                using var run = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", writable: true);
+                if (run is null)
+                    return;
+
+                foreach (var legacy in new[] { "Eclipse", "Eclipse-QA", "Froststrap" })
+                {
+                    if (run.GetValue(legacy) is not string value || string.IsNullOrWhiteSpace(value))
+                        continue;
+                    if (run.GetValue(App.BrandName) is null)
+                        run.SetValue(App.BrandName, value, RegistryValueKind.String);
+                    run.DeleteValue(legacy, throwOnMissingValue: false);
+                }
+            }
+            catch (Exception ex)
+            {
+                App.Logger.WriteException("Installer::PresentAsSpectre", ex);
+            }
+        }
+
+        private static void ReplaceLegacyShortcut(string folder)
+        {
+            if (string.IsNullOrWhiteSpace(folder))
+                return;
+
+            var replaced = false;
+            foreach (var name in new[] { "Eclipse", "Eclipse-QA", "Froststrap" })
+            {
+                var path = Path.Combine(folder, name + ".lnk");
+                if (!File.Exists(path))
+                    continue;
+                replaced = true;
+                try { Shortcut.Delete(path); } catch { /* ignore */ }
+            }
+
+            if (replaced && !string.IsNullOrEmpty(Paths.Application) && File.Exists(Paths.Application))
+                Shortcut.Create(Paths.Application, "", Path.Combine(folder, $"{App.BrandName}.lnk"));
+        }
 
         /// <summary>Default install root: %LOCALAPPDATA%\Eclipse (same pattern as Froststrap).</summary>
         public string InstallLocation { get; set; } = Path.Combine(Paths.LocalAppData, App.ProjectName);
@@ -219,6 +276,8 @@ namespace Froststrap
             try { Shortcut.Delete(Path.Combine(Paths.WindowsStartMenu, "Froststrap.lnk")); } catch { /* ignore */ }
             try { Shortcut.Delete(Path.Combine(Paths.Desktop, "Eclipse-QA.lnk")); } catch { /* ignore */ }
             try { Shortcut.Delete(Path.Combine(Paths.WindowsStartMenu, "Eclipse-QA.lnk")); } catch { /* ignore */ }
+            try { Shortcut.Delete(Path.Combine(Paths.Desktop, "Eclipse.lnk")); } catch { /* ignore */ }
+            try { Shortcut.Delete(Path.Combine(Paths.WindowsStartMenu, "Eclipse.lnk")); } catch { /* ignore */ }
 
             // Froststrap-style: remove any desktop .lnk that still targets our EXE.
             TryDeleteShortcutsTargetingApplication();
@@ -521,16 +580,8 @@ namespace Froststrap
 
                 File.WriteAllText(scriptPath, sb.ToString());
 
-                // Detach from Eclipse's process/job so Avalonia shutdown cannot kill the cleaner.
-                // `start "" /min` creates an independent process that outlives this EXE.
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "cmd.exe",
-                    Arguments = $"/c start \"\" /min cmd.exe /c \"{scriptPath}\"",
-                    UseShellExecute = true,
-                    WindowStyle = ProcessWindowStyle.Hidden,
-                    CreateNoWindow = true
-                });
+                // Detach so shutdown cannot kill the cleaner, without opening a command window.
+                StartHiddenCommand(scriptPath);
 
                 // Backup delayed wipe in its own script file (avoids nested-quote breakage).
                 string backupPath = Path.Combine(Path.GetTempPath(), $"eclipse-uninstall-backup-{Guid.NewGuid():N}.cmd");
@@ -548,14 +599,7 @@ namespace Froststrap
                 backup.AppendLine("del \"%~f0\" >NUL 2>&1");
                 File.WriteAllText(backupPath, backup.ToString());
 
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "cmd.exe",
-                    Arguments = $"/c start \"\" /min cmd.exe /c \"{backupPath}\"",
-                    UseShellExecute = true,
-                    WindowStyle = ProcessWindowStyle.Hidden,
-                    CreateNoWindow = true
-                });
+                StartHiddenCommand(backupPath);
 
                 App.Logger.WriteLine(LOG_IDENT, $"Scheduled post-exit cleanup (wipeFolder={wipeFolder}) via {scriptPath}");
             }
@@ -564,6 +608,27 @@ namespace Froststrap
                 App.Logger.WriteLine(LOG_IDENT, $"Failed to schedule post-exit cleanup: {ex.Message}");
                 App.Logger.WriteException(LOG_IDENT, ex);
             }
+        }
+
+        /// <summary>
+        /// Runs a command script after this process exits, with no console window.
+        /// </summary>
+        public static void StartHiddenCommand(string scriptPath)
+        {
+            string vbsPath = Path.Combine(Path.GetTempPath(), $"spectre-hidden-{Guid.NewGuid():N}.vbs");
+            string quoted = scriptPath.Replace("\"", "");
+            File.WriteAllText(vbsPath,
+                "CreateObject(\"Wscript.Shell\").Run \"cmd.exe /c \"\"" + quoted + "\"\"\", 0, False\r\n" +
+                "CreateObject(\"Scripting.FileSystemObject\").DeleteFile WScript.ScriptFullName\r\n");
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = $"/c start \"\" wscript.exe //B //Nologo \"{vbsPath}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden
+            });
         }
 
         [SupportedOSPlatform("windows")]

@@ -6,49 +6,56 @@
                          xmlns:app="clr-namespace:Froststrap"
                          x:Class="Froststrap.UI.Elements.Bootstrapper.TwentyFiveDialog"
                          x:DataType="vm:TwentyFiveDialogViewModel"
-                         Width="576" Height="482"
+                         Width="520" Height="420"
                          CanResize="False"
-                         Title="{x:Static app:App.BrandName}"
                          WindowDecorations="None"
+                         Title="{x:Static app:App.BrandName}"
                          WindowStartupLocation="CenterScreen"
                          ExtendClientAreaToDecorationsHint="True"
-                         Background="#000000">
+                         Background="{DynamicResource WbWindowBackgroundBrush}">
 
-    <Grid>
-        <controls:TitleBar VerticalAlignment="Top" Title="" Icon="{x:Null}" ShowClose="False" ShowMaximize="False" ShowMinimize="False" />
-        <Image Source="avares://Spectre/Resources/BootstrapperStyles/TwentyFiveDialog/PlayerLogo.png"
-               Height="254" Width="254"
-               HorizontalAlignment="Center"
-               VerticalAlignment="Top"
-               Margin="0,60,0,0" />
+    <Panel>
+        <controls:AnimatedBackground x:Name="Backdrop" />
 
-        <Grid VerticalAlignment="Bottom"
-              Background="#191A1F"
-              Height="91">
+        <Grid RowDefinitions="36,*,112">
+            <Panel Grid.Row="0" WindowDecorationProperties.ElementRole="TitleBar" Background="Transparent" />
 
-            <ProgressBar VerticalAlignment="Top"
-                         Height="6"
-                         Foreground="White"
-                         Background="Transparent"
-                         BorderThickness="0"
-                         IsIndeterminate="{Binding ProgressIndeterminate}"
-                         Maximum="{Binding ProgressMaximum}"
-                         Value="{Binding ProgressValue}" />
+            <StackPanel Grid.Row="1" Spacing="12" VerticalAlignment="Center" Margin="36,0">
+                <controls:SpectreLogo Width="92" Height="92" Glow="0.7" HorizontalAlignment="Center" />
+                <TextBlock Text="{x:Static app:App.BrandName}" FontSize="28" FontWeight="Bold"
+                           HorizontalAlignment="Center" Foreground="{DynamicResource WbLogoBrush}" />
+                <TextBlock HorizontalAlignment="Center" TextAlignment="Center"
+                           FontSize="14" FontWeight="SemiBold"
+                           Foreground="{DynamicResource WbFgBrightBrush}"
+                           TextWrapping="Wrap" MaxHeight="40"
+                           Text="{Binding Message}"/>
+            </StackPanel>
 
-            <Image Source="avares://Spectre/Resources/BootstrapperStyles/TwentyFiveDialog/Roblox.png"
-                   Height="32" Width="103"
-                   HorizontalAlignment="Left"
-                   VerticalAlignment="Center"
-                   Margin="30,0,0,0" />
-
-            <Button Content="{Binding CancelButtonText}"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Center"
-                    Margin="0,0,32,0"
-                    Width="64" Height="38"
-                    CornerRadius="0"
-                    Command="{Binding CancelInstallCommand}"
-                    IsEnabled="{Binding CancelEnabled}" />
+            <Border Grid.Row="2" Background="{DynamicResource WbFillBrush}"
+                    BorderBrush="{DynamicResource WbLineBrush}" BorderThickness="0,1,0,0">
+                <Grid RowDefinitions="4,*">
+                    <ProgressBar Height="4"
+                                 Foreground="{DynamicResource WbAccentBrush}"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 IsIndeterminate="{Binding ProgressIndeterminate}"
+                                 Maximum="{Binding ProgressMaximum}"
+                                 Value="{Binding ProgressValue}"/>
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="22,0,22,0">
+                        <TextBlock VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource WbFgBrightBrush}"
+                                   Text="{x:Static app:App.BrandName}" />
+                        <controls:IconButton Grid.Column="1" Classes="ghost"
+                                             VerticalAlignment="Center"
+                                             Height="38" MinWidth="96"
+                                             CornerRadius="10"
+                                             Icon="X" IconSize="14"
+                                             Content="{Binding CancelButtonText}"
+                                             IsEnabled="{Binding CancelEnabled}"
+                                             Command="{Binding CancelInstallCommand}" />
+                    </Grid>
+                </Grid>
+            </Border>
         </Grid>
-    </Grid>
+    </Panel>
 </base:AvaloniaDialogBase>

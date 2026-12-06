@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -21,6 +22,11 @@ public partial class AccountStage : NativeControlHost
 
     private readonly AccountStudioClient _client = new();
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static readonly WndProcDelegate HostProc = DefWindowProc;
+    private static readonly object ClassGate = new();
+    private static ushort _hostClass;
+    private static IntPtr _hostBrush;
+    private static IntPtr _className;
     private IntPtr _host;
     private CoreWebView2Controller? _controller;
     private string? _folder;
@@ -41,7 +47,7 @@ public partial class AccountStage : NativeControlHost
         if (!OperatingSystem.IsWindows())
             return base.CreateNativeControlCore(parent);
 
-        _host = CreateWindowEx(0, "static", "", WsChild | WsVisible | WsClipChildren, 0, 0, 320, 420, parent.Handle, 0, 0, 0);
+        _host = CreateWindowEx(0, HostClass(), "", WsChild | WsVisible | WsClipChildren, 0, 0, 320, 420, parent.Handle, 0, 0, 0);
         if (_host == 0)
         {
             _ready.TrySetException(new InvalidOperationException("Could not create the 3D view."));
@@ -65,6 +71,14 @@ public partial class AccountStage : NativeControlHost
     {
         base.OnSizeChanged(e);
         Fit();
+        Dispatcher.UIThread.Post(Fit, DispatcherPriority.Render);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var size = base.ArrangeOverride(finalSize);
+        Fit();
+        return size;
     }
 
     private async Task StartAsync(IntPtr host)
@@ -271,11 +285,63 @@ public partial class AccountStage : NativeControlHost
         if (_controller is null || _host == 0 || !GetClientRect(_host, out var rect))
             return;
 
-        _controller.Bounds = System.Drawing.Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom);
+        var width = Math.Max(1, rect.Right - rect.Left);
+        var height = Math.Max(1, rect.Bottom - rect.Top);
+        _controller.Bounds = new System.Drawing.Rectangle(0, 0, width, height);
     }
+
+    private static string HostClass()
+    {
+        lock (ClassGate)
+        {
+            if (_hostClass != 0)
+                return "SpectreStageHost";
+
+            _hostBrush = CreateSolidBrush(0x000E0C0C);
+            _className = Marshal.StringToHGlobalUni("SpectreStageHost");
+            var windowClass = new WindowClass
+            {
+                lpfnWndProc = Marshal.GetFunctionPointerForDelegate(HostProc),
+                hbrBackground = _hostBrush,
+                hInstance = GetModuleHandle(null),
+                lpszClassName = _className
+            };
+            _hostClass = RegisterClass(ref windowClass);
+            return _hostClass == 0 ? "static" : "SpectreStageHost";
+        }
+    }
+
+    private delegate IntPtr WndProcDelegate(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+
+    [LibraryImport("user32.dll", EntryPoint = "DefWindowProcW")]
+    private static partial IntPtr DefWindowProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+
+    [LibraryImport("user32.dll", EntryPoint = "RegisterClassW")]
+    private static partial ushort RegisterClass(ref WindowClass windowClass);
 
     [LibraryImport("user32.dll", EntryPoint = "CreateWindowExW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial IntPtr CreateWindowEx(int exStyle, string className, string windowName, int style, int x, int y, int width, int height, IntPtr parent, nint menu, nint instance, nint param);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetModuleHandleW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial IntPtr GetModuleHandle(string? moduleName);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial IntPtr CreateSolidBrush(uint color);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WindowClass
+    {
+        public uint style;
+        public IntPtr lpfnWndProc;
+        public int cbClsExtra;
+        public int cbWndExtra;
+        public IntPtr hInstance;
+        public IntPtr hIcon;
+        public IntPtr hCursor;
+        public IntPtr hbrBackground;
+        public IntPtr lpszMenuName;
+        public IntPtr lpszClassName;
+    }
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

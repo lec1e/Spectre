@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Froststrap.UI.Elements.Bootstrapper.Base;
 using Froststrap.UI.ViewModels.Bootstrapper;
 
@@ -17,10 +18,23 @@ namespace Froststrap.UI.Elements.Bootstrapper
             InitializeComponent();
             SetupDialog();
 
-            // Load Global Settings Icon
-            var iconImage = App.Settings.Prop.BootstrapperIcon.GetIcon().GetImageSource();
-            if (iconImage is Bitmap bitmap)
-                Icon = new WindowIcon(bitmap);
+            try
+            {
+                using var stream = AssetLoader.Open(new Uri("avares://Spectre/Spectre.ico"));
+                Icon = new WindowIcon(stream);
+            }
+            catch
+            {
+                var iconImage = App.Settings.Prop.BootstrapperIcon.GetIcon().GetImageSource();
+                if (iconImage is Bitmap bitmap)
+                    Icon = new WindowIcon(bitmap);
+            }
+
+            Froststrap.UI.Utility.SpectreChrome.Apply(this);
+            Backdrop.ApplyFromSettings();
+            if (Froststrap.UI.Elements.Controls.SpectreLogo.CreateBrandIcon() is { } mark)
+                Icon = mark;
+            Loaded += (_, _) => Froststrap.UI.Utility.SpectreChrome.Apply(this);
         }
 
         #region UI Elements Overrides

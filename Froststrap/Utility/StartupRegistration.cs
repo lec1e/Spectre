@@ -11,7 +11,7 @@ namespace Froststrap.Utility
     {
         private const string LOG_IDENT = "StartupRegistration";
         private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        public static string ValueName => App.ProjectName;
+        public static string ValueName => App.BrandName;
 
         public static bool IsEnabled()
         {

@@ -14,7 +14,7 @@ FLAGS.ONLINE_ASSETS = true;
 FLAGS.USE_WORKERS = false;
 FLAGS.API_REQUEST_RETRY = false;
 FLAGS.AUDIO_ENABLED = false;
-FLAGS.USE_POST_PROCESSING = true;
+FLAGS.USE_POST_PROCESSING = false;
 FLAGS.POST_PROCESSING_IS_DOUBLE_SIZE = false;
 FLAGS.FETCH_FUNC = fetchFromHost;
 FLAGS.IMAGE_FUNC = imageFromHost;
@@ -29,6 +29,7 @@ let ready = false;
 let queued = null;
 let animation = "idle:0";
 let playing = true;
+let drawing = false;
 let speed = 1;
 let last = performance.now();
 let cameraHeld = false;
@@ -523,8 +524,11 @@ async function apply(data) {
   try {
     if (typeof data.speed === "number")
       speed = data.speed;
-    if (typeof data.playing === "boolean")
+    if (typeof data.playing === "boolean") {
       playing = data.playing;
+      if (playing)
+        wake();
+    }
     if (data.animation)
       animation = data.animation;
     if (data.kind === "motion") {
@@ -695,19 +699,30 @@ function frameCamera(rig, limit = 30) {
   controls.update();
 }
 
-function frame() {
-  const now = performance.now();
+function wake() {
+  if (drawing)
+    return;
+  drawing = true;
+  last = performance.now();
+  requestAnimationFrame(frame);
+}
+
+function frame(now) {
   const step = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (playing && renderer)
     renderer.animateOnce(step * speed);
   RBXRenderer.animateAll(false);
+  if (playing || cameraHeld)
+    requestAnimationFrame(frame);
+  else
+    drawing = false;
 }
 
 async function boot() {
   const canvas = document.createElement("canvas");
   RBXRenderer.createLoadingIcon = false;
-  RBXRenderer.firstScene.shadowResolution = [1024, 1024];
+  RBXRenderer.firstScene.shadowResolution = [512, 512];
   RBXRenderer.createContainer();
   await RBXRenderer.boilerplateSetup();
   RBXRenderer.create(canvas);
@@ -720,22 +735,38 @@ async function boot() {
   const controls = RBXRenderer.getRendererControls();
   if (controls) {
     controls.maxDistance = 120;
-    controls.addEventListener("start", () => { cameraHeld = true; });
-    controls.addEventListener("change", () => RBXRenderer.animateAll(false));
+    controls.addEventListener("start", () => { cameraHeld = true; wake(); });
+    controls.addEventListener("end", () => { cameraHeld = false; wake(); });
+    controls.addEventListener("change", () => wake());
   }
+  if (RBXRenderer.renderer)
+    RBXRenderer.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 1.25));
   frameCamera();
   const resize = () => {
     const camera = RBXRenderer.firstScene.camera;
-    RBXRenderer.setRendererSize(innerWidth, innerHeight);
-    camera.aspect = innerWidth / Math.max(1, innerHeight);
+    const width = Math.max(1, document.documentElement.clientWidth);
+    const height = Math.max(1, document.documentElement.clientHeight);
+    RBXRenderer.setRendererSize(width, height);
+    const box = RBXRenderer.getRendererElement();
+    if (box) {
+      box.style.width = "100%";
+      box.style.height = "100%";
+      const canvas = box.querySelector("canvas");
+      if (canvas) {
+        canvas.style.width = "100%";
+        canvas.style.height = "100%";
+      }
+    }
+    camera.aspect = width / height;
     camera.updateProjectionMatrix();
     if (shownMesh && !cameraHeld)
       frameMesh(shownMesh, meshShot);
     else
       frameCamera(renderer?.currentRig);
-    RBXRenderer.animateAll(false);
+    wake();
   };
   addEventListener("resize", resize);
+  new ResizeObserver(resize).observe(document.documentElement);
   resize();
   ready = true;
   post({ kind: "status", state: "ready" });
@@ -744,7 +775,7 @@ async function boot() {
     queued = null;
     await apply(pending);
   }
-  setInterval(frame, 16);
+  wake();
 }
 
 boot().catch((error) => post({ kind: "status", state: "failed", message: String(error?.message || error) }));

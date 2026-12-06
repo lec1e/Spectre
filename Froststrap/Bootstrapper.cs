@@ -1877,17 +1877,16 @@ exit /b 0
                 else
                 {
                     scriptContent = $@"@echo off
-echo Waiting for {App.ProjectName} to exit...
+echo Waiting for {App.BrandName} to exit...
 timeout /t 2 /nobreak >nul
 echo Installing update...
 ""{updatePath}"" /S
 if errorlevel 1 (
     echo Update failed with error code %errorlevel%
-    pause
     exit /b %errorlevel%
 )
 echo Update installed successfully!
-echo Restarting {App.ProjectName}...
+echo Restarting {App.BrandName}...
 start """" ""{processPath}""
 exit";
                 }
@@ -1895,14 +1894,7 @@ exit";
                 await File.WriteAllTextAsync(scriptPath, scriptContent);
 
                 // Detach so closing Spectre cannot kill the script before the file is replaced.
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "cmd.exe",
-                    Arguments = $"/c start \"\" /min cmd.exe /c \"{scriptPath}\"",
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    WindowStyle = ProcessWindowStyle.Hidden
-                });
+                Installer.StartHiddenCommand(scriptPath);
                 App.Terminate();
                 return true;
             }

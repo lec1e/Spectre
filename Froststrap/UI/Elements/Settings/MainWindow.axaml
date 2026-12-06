@@ -91,6 +91,7 @@
                             <controls:NavButton Tag="accounts" Icon="IdCard" Text="Accounts" Click="Nav_Click" />
                             <controls:NavButton Tag="avatar" Icon="User" Text="Avatar" Click="Nav_Click" />
                             <controls:NavButton Tag="inventory" Icon="Shirt" Text="Inventory" Click="Nav_Click" />
+                            <controls:NavButton Tag="marketplace" Icon="ShoppingBag" Text="Marketplace" Click="Nav_Click" />
                             <controls:NavButton Tag="chats" Icon="MessageCircle" Text="Chats" Click="Nav_Click" />
 
                             <TextBlock Classes="nav-section" Text="MORE" />

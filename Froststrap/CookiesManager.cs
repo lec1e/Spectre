@@ -120,7 +120,7 @@ namespace Froststrap
             if (!string.IsNullOrEmpty(AuthCookie))
             {
                 if (User is { Id: > 0 } loaded)
-                    AccountVault.Remember(loaded.Id, loaded.Username, loaded.DisplayName, AuthCookie);
+                    AccountVault.Notice(loaded.Id, loaded.Username, loaded.DisplayName, AuthCookie);
                 App.Logger.WriteLine(LOG_IDENT, "Cookie was already loaded!");
                 return;
             }
@@ -160,7 +160,7 @@ namespace Froststrap
                 User = user;
                 State = (user != null && user.Id != 0) ? CookieState.Success : CookieState.Invalid;
                 if (user is { Id: > 0 })
-                    AccountVault.Remember(user.Id, user.Username, user.DisplayName, AuthCookie);
+                    AccountVault.Notice(user.Id, user.Username, user.DisplayName, AuthCookie);
             }
             catch (Exception ex)
             {

@@ -16,6 +16,8 @@
 
         public bool IsNavigationPaneOpen { get; set; } = true;
 
+        public LaunchMode LastLaunchMode { get; set; } = LaunchMode.Player;
+
         public string? LastMigratedVersion { get; set; } = null;
 
         public List<ModConfig> Mods { get; set; } = [];

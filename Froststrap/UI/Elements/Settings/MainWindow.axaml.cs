@@ -330,6 +330,7 @@ namespace Froststrap.UI.Elements.Settings
             ["accounts"] = ("Accounts", LucideIconNames.IdCard),
             ["avatar"] = ("Avatar", LucideIconNames.User),
             ["inventory"] = ("Inventory", LucideIconNames.Shirt),
+            ["marketplace"] = ("Marketplace", LucideIconNames.ShoppingBag),
             ["chats"] = ("Chats", LucideIconNames.MessageCircle),
         };
 

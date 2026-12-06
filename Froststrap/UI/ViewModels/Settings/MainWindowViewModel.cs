@@ -86,6 +86,7 @@ namespace Froststrap.UI.ViewModels.Settings
             ["accounts"] = LucideIconNames.IdCard,
             ["avatar"] = LucideIconNames.User,
             ["inventory"] = LucideIconNames.Shirt,
+            ["marketplace"] = LucideIconNames.ShoppingBag,
             ["chats"] = LucideIconNames.MessageCircle,
         };
 
@@ -149,6 +150,7 @@ namespace Froststrap.UI.ViewModels.Settings
         public IRelayCommand NavigateToAccountsCommand { get; }
         public IRelayCommand NavigateToAvatarCommand { get; }
         public IRelayCommand NavigateToInventoryCommand { get; }
+        public IRelayCommand NavigateToMarketplaceCommand { get; }
         public IRelayCommand NavigateToChatsCommand { get; }
         public IRelayCommand NavigateToCommunityModsCommand { get; }
         public IRelayCommand NavigateToPresetModsCommand { get; }
@@ -210,6 +212,7 @@ namespace Froststrap.UI.ViewModels.Settings
             NavigateToAccountsCommand = new RelayCommand(() => Navigate("accounts", "Accounts", "Saved logins, profile, and switching.", new AccountsViewModel()));
             NavigateToAvatarCommand = new RelayCommand(() => Navigate("avatar", "Avatar", "Worn items and animation playback.", new AvatarStudioViewModel()));
             NavigateToInventoryCommand = new RelayCommand(() => Navigate("inventory", "Inventory", "Catalog items, animations, and asset downloads.", new InventoryStudioViewModel()));
+            NavigateToMarketplaceCommand = new RelayCommand(() => Navigate("marketplace", "Marketplace", "Search the Roblox catalog.", new MarketplaceStudioViewModel()));
             NavigateToChatsCommand = new RelayCommand(() => Navigate("chats", "Chats", "Read and send Roblox chats.", new ChatsStudioViewModel()));
 
             NavigateToGlobalSettingsEditorCommand = new RelayCommand(() =>
@@ -287,6 +290,7 @@ namespace Froststrap.UI.ViewModels.Settings
             "accounts" => NavigateToAccountsCommand,
             "avatar" => NavigateToAvatarCommand,
             "inventory" => NavigateToInventoryCommand,
+            "marketplace" => NavigateToMarketplaceCommand,
             "chats" => NavigateToChatsCommand,
             "about" => OpenAboutCommand,
             _ => null

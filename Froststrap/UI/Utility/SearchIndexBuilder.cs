@@ -39,7 +39,8 @@ namespace Froststrap.UI.Utility
                 new { Display = Resources.Strings.Menu_RegionSelector_Title, Tag = "regionselector" },
                 new { Display = Resources.Strings.Menu_GlobalSettings_Title, Tag = "globalsettings" },
                 new { Display = Resources.Strings.Common_Shortcuts, Tag = "shortcuts" },
-                new { Display = Resources.Strings.Common_Deployment, Tag = "channels" }
+                new { Display = Resources.Strings.Common_Deployment, Tag = "channels" },
+                new { Display = "Marketplace", Tag = "marketplace" }
             };
 
             _navigationItemsCache = [];

@@ -55,7 +55,7 @@ public sealed class AccountsViewModel : NotifyPropertyChangedViewModel
     {
         if (AccountVault.CurrentUserId <= 0)
         {
-            Status = "Play Roblox while signed in. Spectre stores that login, then you can select it here.";
+            Status = "Sign in to Roblox. Save login keeps that account in the list.";
             return;
         }
 

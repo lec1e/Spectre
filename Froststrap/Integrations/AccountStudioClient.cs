@@ -437,6 +437,228 @@ public sealed class AccountStudioClient
         return new AssetDetails(name ?? "Item", description ?? "", creator ?? "", price, forSale);
     }
 
+    public async Task<MarketplacePage> SearchCatalogAsync(string categoryId, string? keyword, string sortId, string? cursor, CancellationToken token)
+    {
+        if (!CatalogTaxonomy.ContainsKey(categoryId))
+            throw new RobloxApiException("Select a Marketplace category.");
+
+        var sort = sortId switch
+        {
+            "favorites" => "1",
+            "bestselling" => "2",
+            "recent" => "3",
+            "lowest" => "4",
+            "highest" => "5",
+            _ => "0"
+        };
+        var query = new List<string> { "Limit=30", "SortType=" + sort, "SalesTypeFilter=1" };
+        if (categoryId != "all" && CatalogTaxonomy.TryGetValue(categoryId, out var taxonomy))
+            query.Add("Taxonomy=" + taxonomy);
+        if (sort is "1" or "2")
+            query.Add("SortAggregation=5");
+
+        var text = (keyword ?? "").Trim();
+        if (text.Length > 100)
+            text = text[..100];
+        if (text.Length > 0)
+            query.Add("Keyword=" + Uri.EscapeDataString(text));
+        if (!string.IsNullOrEmpty(cursor))
+            query.Add("cursor=" + Uri.EscapeDataString(cursor));
+
+        var json = await GetJsonAsync(UrlBuilder.BuildApiUrl("catalog", "v2/search/items/details?" + string.Join('&', query)), token);
+        var items = new List<MarketplaceItem>();
+        if (json.TryGetProperty("data", out var rows) && rows.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var row in rows.EnumerateArray())
+            {
+                if (ReadCatalogItem(row) is MarketplaceItem item)
+                    items.Add(item);
+            }
+        }
+
+        var next = json.TryGetProperty("nextPageCursor", out var nextCursor) && nextCursor.ValueKind == JsonValueKind.String
+            ? nextCursor.GetString()
+            : null;
+        return new MarketplacePage(items, string.IsNullOrEmpty(next) ? null : next);
+    }
+
+    public async Task BuyAssetAsync(long assetId, long expectedPrice, CancellationToken token)
+    {
+        var json = await GetJsonAsync(UrlBuilder.BuildApiUrl("economy", $"v2/assets/{assetId}/details"), token);
+        var forSale = json.TryGetProperty("IsForSale", out var sale) && sale.ValueKind == JsonValueKind.True;
+        var price = json.TryGetProperty("PriceInRobux", out var priceElement) && priceElement.ValueKind == JsonValueKind.Number
+            ? priceElement.GetInt64()
+            : (long?)null;
+        if (!forSale || price is null)
+            throw new RobloxApiException("This item is no longer for sale.");
+        if (price.Value != expectedPrice)
+            throw new RobloxApiException(price.Value == 0 ? "The price changed to free. Check it before you buy." : $"The price changed to R$ {price.Value}. Check it before you buy.");
+
+        var productId = json.TryGetProperty("ProductId", out var product) && product.ValueKind == JsonValueKind.Number ? product.GetInt64() : 0;
+        var sellerId = 0L;
+        if (json.TryGetProperty("Creator", out var creator) && creator.ValueKind == JsonValueKind.Object)
+        {
+            if (creator.TryGetProperty("Id", out var id) && id.ValueKind == JsonValueKind.Number)
+                sellerId = id.GetInt64();
+            else if (creator.TryGetProperty("CreatorTargetId", out var target) && target.ValueKind == JsonValueKind.Number)
+                sellerId = target.GetInt64();
+        }
+
+        if (productId <= 0 || sellerId <= 0)
+            throw new RobloxApiException("Buy this item on the Roblox website.");
+
+        var body = JsonSerializer.Serialize(new { expectedCurrency = 1, expectedPrice, expectedSellerId = sellerId });
+        using var response = await SendAsync(HttpMethod.Post, UrlBuilder.BuildApiUrl("economy", $"v1/purchases/products/{productId}"), body, write: true, token);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+        var result = document.RootElement;
+        var purchased = result.TryGetProperty("purchased", out var flag) && flag.ValueKind == JsonValueKind.True;
+        if (purchased)
+            return;
+
+        var reason = result.TryGetProperty("reason", out var reasonElement) && reasonElement.ValueKind == JsonValueKind.String
+            ? reasonElement.GetString()
+            : result.TryGetProperty("errorMessage", out var error) && error.ValueKind == JsonValueKind.String ? error.GetString() : null;
+        throw new RobloxApiException(string.IsNullOrWhiteSpace(reason) || reason == "Success" ? "Roblox did not complete that purchase." : reason);
+    }
+
+    private static MarketplaceItem? ReadCatalogItem(JsonElement row)
+    {
+        if (!row.TryGetProperty("id", out var idElement) || idElement.ValueKind != JsonValueKind.Number || !idElement.TryGetInt64(out var id) || id <= 0)
+            return null;
+
+        var itemType = row.TryGetProperty("itemType", out var typeElement) && typeElement.ValueKind == JsonValueKind.String ? typeElement.GetString() : "Asset";
+        var bundle = string.Equals(itemType, "Bundle", StringComparison.OrdinalIgnoreCase);
+        var typeId = bundle
+            ? row.TryGetProperty("bundleType", out var bundleType) && bundleType.ValueKind == JsonValueKind.Number ? bundleType.GetInt64() : 0
+            : row.TryGetProperty("assetType", out var assetType) && assetType.ValueKind == JsonValueKind.Number ? assetType.GetInt64() : 0;
+        var name = row.TryGetProperty("name", out var nameElement) && nameElement.ValueKind == JsonValueKind.String ? nameElement.GetString() : "Item";
+        var creator = row.TryGetProperty("creatorName", out var creatorElement) && creatorElement.ValueKind == JsonValueKind.String ? creatorElement.GetString() : "";
+        var description = row.TryGetProperty("description", out var descriptionElement) && descriptionElement.ValueKind == JsonValueKind.String ? descriptionElement.GetString() : "";
+        var status = row.TryGetProperty("priceStatus", out var statusElement) && statusElement.ValueKind == JsonValueKind.String ? statusElement.GetString() : null;
+        var offSale = (row.TryGetProperty("isOffSale", out var off) && off.ValueKind == JsonValueKind.True)
+            || string.Equals(status, "Off Sale", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(status, "No Resellers", StringComparison.OrdinalIgnoreCase);
+        long? price = row.TryGetProperty("price", out var priceElement) && priceElement.ValueKind == JsonValueKind.Number && priceElement.TryGetInt64(out var amount) ? amount : null;
+        long? resale = row.TryGetProperty("lowestResalePrice", out var resaleElement) && resaleElement.ValueKind == JsonValueKind.Number && resaleElement.TryGetInt64(out var resaleAmount) ? resaleAmount : null;
+        var forSale = !offSale && price is >= 0;
+        var priceText = forSale
+            ? price == 0 ? "Free" : $"R$ {price}"
+            : resale is > 0 ? $"R$ {resale}"
+            : string.Equals(status, "No Resellers", StringComparison.OrdinalIgnoreCase) ? "No resellers" : "Off sale";
+        return new MarketplaceItem(id, string.IsNullOrWhiteSpace(name) ? "Item" : name!, CatalogTypeName(bundle, typeId), creator ?? "", description ?? "", priceText, forSale, price ?? 0, bundle);
+    }
+
+    private static string CatalogTypeName(bool bundle, long typeId)
+    {
+        if (bundle)
+        {
+            return typeId switch
+            {
+                1 => "Body",
+                2 => "Animations",
+                3 => "Shoes",
+                4 => "Head",
+                _ => "Bundle"
+            };
+        }
+
+        return typeId switch
+        {
+            2 => "T-Shirt",
+            8 => "Hat",
+            11 => "Shirt",
+            12 => "Pants",
+            17 => "Head",
+            18 => "Face",
+            19 => "Gear",
+            41 => "Hair",
+            42 => "Face",
+            43 => "Neck",
+            44 => "Shoulder",
+            45 => "Front",
+            46 => "Back",
+            47 => "Waist",
+            61 => "Emote",
+            64 => "T-Shirt",
+            65 => "Shirt",
+            66 => "Pants",
+            67 => "Jacket",
+            68 => "Sweater",
+            69 => "Shorts",
+            70 or 71 => "Shoes",
+            72 => "Dress",
+            78 => "Mood",
+            79 => "Head",
+            _ => "Item"
+        };
+    }
+
+    private static readonly Dictionary<string, string> CatalogTaxonomy = new(StringComparer.Ordinal)
+    {
+        ["all"] = "tZsUsd2BqGViQrJ9Vs3Wah",
+        ["accessories"] = "wNYJso48d1XnhMyFWT3oX3",
+        ["head"] = "thukPQUFe5EHxRrtsgq43u",
+        ["face"] = "b5rkQhGSfwhfTK177y6ERa",
+        ["neck"] = "tvckLAbtDAGwF9Y2sph2Ce",
+        ["shoulder"] = "8i1sggNTrxoN799hpRrR1S",
+        ["front"] = "kj535RzJxHTCnXPBLo5KaE",
+        ["back"] = "7yGywzp5JeDsNjhXWJqSw3",
+        ["waist"] = "6jYQPDtkVwQZcKtvVpyYAN",
+        ["gear"] = "gUtxkR951g3VPgRkb5ay8u",
+        ["body"] = "mwkR3QvDBVzYk4o9RAVVa2",
+        ["hair"] = "d6a7M7r9MMrpf7z7VxW9ZS",
+        ["heads"] = "s5NLP7BS9PRLKvUVca4XKg",
+        ["bodies"] = "kfHzJwaNYM8s2CWRqYUhRa",
+        ["clothing"] = "5G3bZScC9Hxp2D2EUtGSNm",
+        ["shirts"] = "pJ71PxerdfEuarTNRtSZYs",
+        ["tshirts"] = "fLRqNzGqjX7MzcqeMro9hc",
+        ["sweaters"] = "31M6WgEMmyq9TTfk3pUUpZ",
+        ["jackets"] = "kPZpEVNdProGcqMbj1jDKJ",
+        ["pants"] = "1MvRtnnsy2FJWmkErSBxBa",
+        ["shorts"] = "etAPg889P243JyjdbZCXhw",
+        ["dresses"] = "oSSCBSqkQPZu6HataAUAxB",
+        ["shoes"] = "uLRgNoJ1awZkhpVw9WyvKo",
+        ["classicshirts"] = "2a2rf9qyeTd8W5iegK2Prc",
+        ["classictshirts"] = "43H35nJKHzCQM63q3wPaJG",
+        ["classicpants"] = "49cFNAJWuwiJJVUSADG6DR",
+        ["animations"] = "9fPpW3SJ6UkieQU5jJ4dgP",
+        ["emotes"] = "ioNxAT977DFP2hMnAJbsbF",
+        ["backgrounds"] = "ijFKKMZq6jV4gkJQC4v7L1"
+    };
+
+    public static IReadOnlyList<MarketplaceCategory> MarketplaceCategories { get; } =
+    [
+        new("all", "All items", null, false),
+        new("accessories", "All accessories", "Accessories", false),
+        new("head", "Head", "Accessories", false),
+        new("face", "Face", "Accessories", false),
+        new("neck", "Neck", "Accessories", false),
+        new("shoulder", "Shoulder", "Accessories", false),
+        new("front", "Front", "Accessories", false),
+        new("back", "Back", "Accessories", false),
+        new("waist", "Waist", "Accessories", false),
+        new("gear", "Gear", "Accessories", false),
+        new("clothing", "All clothing", "Clothing", false),
+        new("shirts", "Shirts", "Clothing", false),
+        new("tshirts", "T-Shirts", "Clothing", false),
+        new("jackets", "Jackets", "Clothing", false),
+        new("sweaters", "Sweaters", "Clothing", false),
+        new("pants", "Pants", "Clothing", false),
+        new("shorts", "Shorts", "Clothing", false),
+        new("dresses", "Dresses and skirts", "Clothing", false),
+        new("shoes", "Shoes", "Clothing", false),
+        new("classicshirts", "Classic shirts", "Clothing", false),
+        new("classictshirts", "Classic t-shirts", "Clothing", false),
+        new("classicpants", "Classic pants", "Clothing", false),
+        new("body", "All bodies", "Body", false),
+        new("hair", "Hair", "Body", false),
+        new("heads", "Heads", "Body", false),
+        new("bodies", "Full bodies", "Body", false),
+        new("animations", "Animations", "Animations", false),
+        new("emotes", "Emotes", "Animations", false),
+        new("backgrounds", "Backgrounds", null, false)
+    ];
+
     public async Task<byte[]> DownloadBytesAsync(string url, CancellationToken token)
     {
         var uri = new Uri(url);
@@ -1751,6 +1973,12 @@ public sealed class AccountStudioClient
 }
 
 public sealed record InventoryCategory(string Id, string Label, string? AssetTypes);
+
+public sealed record MarketplaceCategory(string Id, string Label, string? Group, bool IsHeader);
+
+public sealed record MarketplaceItem(long Id, string Name, string TypeName, string Creator, string Description, string PriceText, bool ForSale, long Price, bool IsBundle);
+
+public sealed record MarketplacePage(IReadOnlyList<MarketplaceItem> Items, string? NextCursor);
 
 public sealed record WornAsset(long Id, string Name, string TypeName, string TypeLabel, string Group);
 

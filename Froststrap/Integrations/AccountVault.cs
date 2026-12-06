@@ -10,6 +10,9 @@ public static class AccountVault
 {
     private static readonly object Gate = new();
     private static VaultFile _file = new();
+    private static AccountRecord? _session;
+    private static long _sessionUserId;
+    private static long _hiddenSession;
     private static bool _loaded;
     private static FileSystemWatcher? _watcher;
     private static CancellationTokenSource? _watchDelay;
@@ -21,8 +24,15 @@ public static class AccountVault
     {
         get
         {
-            EnsureLoaded();
-            return _file.ActiveUserId;
+            lock (Gate)
+            {
+                EnsureLoaded();
+                if (_sessionUserId > 0)
+                    return _sessionUserId;
+                if (_file.ActiveUserId > 0)
+                    return _file.ActiveUserId;
+                return _session?.UserId ?? 0;
+            }
         }
     }
 
@@ -30,8 +40,23 @@ public static class AccountVault
     {
         get
         {
+            lock (Gate)
+            {
+                EnsureLoaded();
+                var list = _file.Accounts.Select(account => account.Copy()).ToList();
+                if (_session is not null && list.All(account => account.UserId != _session.UserId))
+                    list.Insert(0, _session.Copy());
+                return list;
+            }
+        }
+    }
+
+    public static bool IsSaved(long userId)
+    {
+        lock (Gate)
+        {
             EnsureLoaded();
-            return _file.Accounts.Select(account => account.Copy()).ToList();
+            return _file.Accounts.Any(account => account.UserId == userId);
         }
     }
 
@@ -45,8 +70,8 @@ public static class AccountVault
     {
         get
         {
-            var saved = Active()?.UserId ?? 0;
-            return saved > 0 ? saved : App.Cookies.User?.Id ?? 0;
+            var id = ActiveUserId;
+            return id > 0 ? id : App.Cookies.User?.Id ?? 0;
         }
     }
 
@@ -54,6 +79,9 @@ public static class AccountVault
     {
         get
         {
+            var session = ActiveSession();
+            if (session is not null)
+                return session.Cookie;
             var saved = Active()?.Cookie;
             return string.IsNullOrWhiteSpace(saved) ? App.Cookies.GetAuthCookie() : saved;
         }
@@ -63,6 +91,9 @@ public static class AccountVault
     {
         get
         {
+            var session = ActiveSession();
+            if (session is not null && !string.IsNullOrWhiteSpace(session.Label))
+                return session.Label;
             var saved = Active()?.Label;
             return string.IsNullOrWhiteSpace(saved) ? App.Cookies.User?.DisplayName ?? "" : saved;
         }
@@ -72,9 +103,43 @@ public static class AccountVault
     {
         get
         {
+            var session = ActiveSession();
+            if (session is not null && !string.IsNullOrWhiteSpace(session.Username))
+                return session.Username;
             var saved = Active()?.Username;
             return string.IsNullOrWhiteSpace(saved) ? App.Cookies.User?.Username ?? "" : saved;
         }
+    }
+
+    public static void Notice(long userId, string username, string displayName, string cookie)
+    {
+        if (userId <= 0 || string.IsNullOrWhiteSpace(cookie))
+            return;
+
+        lock (Gate)
+        {
+            EnsureLoaded();
+            if (_file.Accounts.Any(account => account.UserId == userId))
+                return;
+
+            if (_hiddenSession == userId)
+                return;
+
+            if (_session is not null && _session.UserId == userId && _session.Cookie == cookie && _session.Username == username && _session.DisplayName == displayName)
+                return;
+
+            _session = new AccountRecord
+            {
+                UserId = userId,
+                Username = username,
+                DisplayName = string.IsNullOrWhiteSpace(displayName) ? username : displayName,
+                Cookie = cookie,
+                SavedAt = DateTime.UtcNow,
+                Saved = false
+            };
+        }
+
+        Changed?.Invoke();
     }
 
     public static void Remember(long userId, string username, string displayName, string cookie)
@@ -113,6 +178,13 @@ public static class AccountVault
                 changed = true;
             }
 
+            if (_session?.UserId == userId)
+                _session = null;
+            if (_sessionUserId == userId)
+                _sessionUserId = 0;
+            if (_hiddenSession == userId)
+                _hiddenSession = 0;
+
             if (changed)
                 Save();
         }
@@ -142,19 +214,62 @@ public static class AccountVault
         return true;
     }
 
+    public static bool Dismiss(long userId)
+    {
+        lock (Gate)
+        {
+            if (_session?.UserId != userId)
+                return false;
+
+            _session = null;
+            _hiddenSession = userId;
+            if (_sessionUserId == userId)
+                _sessionUserId = 0;
+        }
+
+        Changed?.Invoke();
+        return true;
+    }
+
     public static void Select(long userId)
+    {
+        bool changed;
+        lock (Gate)
+        {
+            EnsureLoaded();
+            var saved = _file.Accounts.Any(account => account.UserId == userId);
+            if (!saved)
+            {
+                if (_session?.UserId != userId || _sessionUserId == userId)
+                    return;
+
+                _sessionUserId = userId;
+                changed = true;
+            }
+            else
+            {
+                changed = _sessionUserId != 0 || _file.ActiveUserId != userId;
+                _sessionUserId = 0;
+                if (_file.ActiveUserId != userId)
+                {
+                    _file.ActiveUserId = userId;
+                    Save();
+                }
+            }
+        }
+
+        if (changed)
+            Changed?.Invoke();
+    }
+
+    private static AccountRecord? ActiveSession()
     {
         lock (Gate)
         {
             EnsureLoaded();
-            if (_file.Accounts.All(account => account.UserId != userId) || _file.ActiveUserId == userId)
-                return;
-
-            _file.ActiveUserId = userId;
-            Save();
+            var id = _sessionUserId > 0 ? _sessionUserId : _file.ActiveUserId > 0 ? _file.ActiveUserId : _session?.UserId ?? 0;
+            return _session is not null && _session.UserId == id ? _session.Copy() : null;
         }
-
-        Changed?.Invoke();
     }
 
     public static void WatchRobloxLogins()
@@ -273,6 +388,9 @@ public sealed class AccountRecord
     public DateTime SavedAt { get; set; }
 
     [JsonIgnore]
+    public bool Saved { get; set; } = true;
+
+    [JsonIgnore]
     public string Label => string.IsNullOrWhiteSpace(DisplayName) ? Username : DisplayName;
 
     public AccountRecord Copy() => new()
@@ -281,6 +399,7 @@ public sealed class AccountRecord
         Username = Username,
         DisplayName = DisplayName,
         Cookie = Cookie,
-        SavedAt = SavedAt
+        SavedAt = SavedAt,
+        Saved = Saved
     };
 }

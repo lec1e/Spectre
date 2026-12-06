@@ -52,17 +52,17 @@
                 <Button Margin="0,0,8,8"
                         Content="{x:Static resources:Strings.Menu_About_GithubRepository}"
                         Command="{x:Static models:GlobalViewModel.OpenWebpageCommand}"
-                        CommandParameter="https://github.com/lec1e/Eclipse" />
+                        CommandParameter="https://github.com/lec1e/Spectre" />
 
                 <Button Margin="0,0,8,8"
                         Content="{x:Static resources:Strings.Menu_About_HelpInformation}"
                         Command="{x:Static models:GlobalViewModel.OpenWebpageCommand}"
-                        CommandParameter="https://github.com/lec1e/Eclipse" />
+                        CommandParameter="https://github.com/lec1e/Spectre" />
 
                 <Button Margin="0,0,0,8"
                         Content="{x:Static resources:Strings.Menu_About_ReportIssue}"
                         Command="{x:Static models:GlobalViewModel.OpenWebpageCommand}"
-                        CommandParameter="https://github.com/lec1e/Eclipse/issues" />
+                        CommandParameter="https://github.com/lec1e/Spectre/issues" />
             </WrapPanel>
 
             <StackPanel IsVisible="{Binding BuildInformationVisibility}">

@@ -490,7 +490,7 @@ namespace Froststrap.UI.Elements.Settings.Pages.FastFlags
                 var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
                 {
                     Title = "ESave JSON or TXT File",
-                    SuggestedFileName = "EclipseExport.json",
+                    SuggestedFileName = "SpectreExport.json",
                     DefaultExtension = "json",
                     FileTypeChoices =
                     [

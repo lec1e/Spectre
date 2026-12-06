@@ -11,6 +11,7 @@ public sealed class AccountCard : NotifyPropertyChangedViewModel
     public required long UserId { get; init; }
     public required string DisplayName { get; init; }
     public required string Username { get; init; }
+    public bool Saved { get; init; } = true;
 
     private bool _active;
     public bool IsActive
@@ -23,16 +24,25 @@ public sealed class AccountCard : NotifyPropertyChangedViewModel
         }
     }
 
-    public string Line => string.IsNullOrWhiteSpace(Username)
-        ? DisplayName
-        : IsActive ? $"{DisplayName}   @{Username}   now" : $"{DisplayName}   @{Username}";
+    public string Line
+    {
+        get
+        {
+            var line = string.IsNullOrWhiteSpace(Username) ? DisplayName : $"{DisplayName}   @{Username}";
+            if (IsActive)
+                line += "   now";
+            if (!Saved)
+                line += "   not saved";
+            return line;
+        }
+    }
 }
 
 public sealed class AccountSession : NotifyPropertyChangedViewModel
 {
     public static AccountSession Instance { get; } = new();
 
-    private string _status = "Sign in to Roblox and play. Spectre saves that login.";
+    private string _status = "Sign in to Roblox. The account shows up here, and Save login keeps it.";
     private string? _notice;
     private AccountCard? _selected;
 
@@ -89,6 +99,7 @@ public sealed class AccountSession : NotifyPropertyChangedViewModel
             UserId = account.UserId,
             DisplayName = account.Label,
             Username = account.Username,
+            Saved = account.Saved,
             IsActive = account.UserId == selected
         }).ToList();
 
@@ -100,8 +111,8 @@ public sealed class AccountSession : NotifyPropertyChangedViewModel
             Selected = Accounts.FirstOrDefault(card => card.IsActive);
             var active = Selected;
             Status = _notice ?? (active is null
-                ? "Sign in to Roblox and play. Spectre saves that login."
-                : $"Using {active.DisplayName}.");
+                ? "Sign in to Roblox. The account shows up here, and Save login keeps it."
+                : active.Saved ? $"Using {active.DisplayName}." : $"{active.DisplayName} is signed in. Save login to keep it.");
             _notice = null;
         });
     }
@@ -109,7 +120,8 @@ public sealed class AccountSession : NotifyPropertyChangedViewModel
     private void Remove(long userId)
     {
         var card = Accounts.FirstOrDefault(item => item.UserId == userId);
-        if (!AccountVault.Forget(userId))
+        var removed = AccountVault.IsSaved(userId) ? AccountVault.Forget(userId) : AccountVault.Dismiss(userId);
+        if (!removed)
         {
             Status = "That account is already gone.";
             return;
@@ -128,7 +140,8 @@ public sealed class AccountSession : NotifyPropertyChangedViewModel
             return;
         }
 
+        _notice = $"Saved {user.DisplayName}.";
+        AccountVault.Remember(user.Id, user.Username, user.DisplayName, App.Cookies.GetAuthCookie());
         AccountVault.Select(user.Id);
-        Status = $"Saved {user.DisplayName}.";
     }
 }

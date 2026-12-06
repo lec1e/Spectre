@@ -379,11 +379,11 @@ public partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            Logger.WriteLine(LOG_IDENT, $"Starting {ProjectName} v{Version}");
+            Logger.WriteLine(LOG_IDENT, $"Starting {BrandName} v{Version}");
             Logger.WriteLine(LOG_IDENT, $"OS Description: {RuntimeInformation.OSDescription}");
             Logger.WriteLine(LOG_IDENT, $"OS Architecture: {RuntimeInformation.OSArchitecture}");
 
-            var userAgent = new StringBuilder($"{ProjectName}/{Version}");
+            var userAgent = new StringBuilder($"{BrandName}/{Version}");
 
             if (IsActionBuild)
             {
@@ -570,6 +570,8 @@ public partial class App : Application
 
             _ = Task.Run(RemoteData.LoadData);
             Settings.Load();
+            if (!LaunchSettings.UninstallFlag.Active)
+                Installer.PresentAsSpectre();
             // Title-change feature removed from UI; force off for existing installs.
             if (Settings.Prop.AutoChangeTitle)
             {
