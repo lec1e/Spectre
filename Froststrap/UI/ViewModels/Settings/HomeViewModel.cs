@@ -292,7 +292,7 @@ namespace Froststrap.UI.ViewModels.Settings
             if (game is null)
                 return;
 
-            Process.Start(new ProcessStartInfo($"roblox://experiences/start?placeId={game.PlaceId}") { UseShellExecute = true });
+            Froststrap.Utility.RobloxLaunch.Start($"roblox://experiences/start?placeId={game.PlaceId}");
         }
     }
 }

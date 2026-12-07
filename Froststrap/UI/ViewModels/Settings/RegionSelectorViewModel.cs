@@ -502,11 +502,7 @@ namespace Froststrap.UI.ViewModels.Settings
             if (!long.TryParse(PlaceId, out var placeId)) return;
             try
             {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = $"roblox://experiences/start?placeId={placeId}&gameInstanceId={serverId}",
-                    UseShellExecute = true
-                });
+                Froststrap.Utility.RobloxLaunch.Start($"roblox://experiences/start?placeId={placeId}&gameInstanceId={serverId}");
             }
             catch (Exception ex)
             {

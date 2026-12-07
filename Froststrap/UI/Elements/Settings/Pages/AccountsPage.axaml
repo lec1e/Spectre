@@ -10,38 +10,52 @@
     <Style Selector="Border.current">
       <Setter Property="BorderBrush" Value="{DynamicResource WbAccentBrush}" />
     </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="Width" Value="108" />
+      <Setter Property="Opacity" Value="0.55" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.value">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
   </UserControl.Styles>
   <controls:FitHost>
     <Grid ColumnDefinitions="300,*" ColumnSpacing="12">
-      <Border Background="#121216" BorderBrush="{DynamicResource WbLineStrongBrush}" BorderThickness="1" CornerRadius="16" Padding="12">
+      <Border Background="#121216" BorderBrush="{DynamicResource WbLineStrongBrush}" BorderThickness="1" CornerRadius="16" Padding="14">
         <Grid RowDefinitions="Auto,Auto,*">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <TextBlock Text="Accounts" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Content="Save login" MinWidth="96"
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Accounts" FontSize="16" FontWeight="SemiBold" />
+              <TextBlock Text="Saved Roblox logins" FontSize="11" Opacity="0.5" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="Save login" MinWidth="96" VerticalAlignment="Center"
                     Command="{Binding Source={x:Static vm:AccountSession.Instance}, Path=CaptureCommand}" />
           </Grid>
-          <TextBlock Grid.Row="1" Margin="0,8,0,10" FontSize="12" Opacity="0.65" TextWrapping="Wrap"
+          <TextBlock Grid.Row="1" Margin="0,10,0,10" FontSize="12" Opacity="0.65" TextWrapping="Wrap"
                      Text="{Binding Source={x:Static vm:AccountSession.Instance}, Path=Status}" />
           <controls:WheelScroll Grid.Row="2">
             <ItemsControl ItemsSource="{Binding Source={x:Static vm:AccountSession.Instance}, Path=Accounts}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:AccountCard">
-                  <Border Margin="0,0,0,6" Padding="10,8" CornerRadius="10" Background="#0c0c0e"
+                  <Border Margin="0,0,0,8" Padding="12,10" CornerRadius="12" Background="#0c0c0e"
                           BorderBrush="#22FFFFFF" BorderThickness="1" Classes.current="{Binding IsActive}">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                       <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" Padding="0"
                               Command="{Binding Source={x:Static vm:AccountSession.Instance}, Path=SelectCommand}"
                               CommandParameter="{Binding UserId}">
-                        <StackPanel Spacing="1">
+                        <StackPanel Spacing="2">
                           <StackPanel Orientation="Horizontal" Spacing="6">
                             <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="now" FontSize="11" Opacity="0.7" IsVisible="{Binding IsActive}" VerticalAlignment="Center" />
+                            <Border Background="#1438bdf8" CornerRadius="6" Padding="6,1" IsVisible="{Binding IsActive}" VerticalAlignment="Center">
+                              <TextBlock Text="Current" FontSize="10" Foreground="{DynamicResource WbAccentBrush}" />
+                            </Border>
                           </StackPanel>
                           <TextBlock Text="{Binding Username, StringFormat='@{0}'}" FontSize="12" Opacity="0.6" TextTrimming="CharacterEllipsis" />
-                          <TextBlock Text="Not saved" FontSize="11" Opacity="0.55" IsVisible="{Binding !Saved}" />
+                          <TextBlock Text="Not saved yet" FontSize="11" Opacity="0.55" IsVisible="{Binding !Saved}" />
                         </StackPanel>
                       </Button>
-                      <Button Grid.Column="1" Content="Remove" Padding="8,2" MinHeight="0" FontSize="11" VerticalAlignment="Center"
+                      <Button Grid.Column="1" Content="Remove" Padding="10,4" MinHeight="0" FontSize="11" VerticalAlignment="Center"
                               Command="{Binding Source={x:Static vm:AccountSession.Instance}, Path=RemoveCommand}"
                               CommandParameter="{Binding UserId}" />
                     </Grid>
@@ -53,97 +67,95 @@
         </Grid>
       </Border>
 
-      <Border Grid.Column="1" Background="#121216" BorderBrush="{DynamicResource WbLineStrongBrush}" BorderThickness="1" CornerRadius="16" Padding="16">
+      <Border Grid.Column="1" Background="#121216" BorderBrush="{DynamicResource WbLineStrongBrush}" BorderThickness="1" CornerRadius="16" Padding="18">
         <controls:WheelScroll>
-          <StackPanel Spacing="14">
-            <Grid ColumnDefinitions="64,*,Auto" ColumnSpacing="14">
-              <Border Width="64" Height="64" CornerRadius="12" ClipToBounds="True" Background="#0c0c0e">
+          <StackPanel Spacing="16">
+            <Grid ColumnDefinitions="72,*,Auto" ColumnSpacing="16">
+              <Border Width="72" Height="72" CornerRadius="16" ClipToBounds="True" Background="#0c0c0e">
                 <Image Source="{Binding Portrait}" Stretch="UniformToFill" />
               </Border>
-              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                 <TextBlock Text="{Binding DisplayName}" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="{Binding Username}" Opacity="0.7" />
-                  <TextBlock Text="{Binding UserIdText}" Opacity="0.55" />
-                </StackPanel>
-                <TextBlock Text="{Binding Presence}" Opacity="0.8" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding Robux}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Username}" Opacity="0.7" />
+                <TextBlock Text="{Binding UserIdText}" Opacity="0.45" FontSize="12" />
+                <TextBlock Text="{Binding Presence}" Opacity="0.85" TextTrimming="CharacterEllipsis" />
               </StackPanel>
-              <Button Grid.Column="2" Content="Refresh" MinWidth="96" VerticalAlignment="Center" Command="{Binding RefreshCommand}" />
+              <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="8">
+                <Border Background="#0c0c0e" CornerRadius="10" Padding="12,8" HorizontalAlignment="Right">
+                  <TextBlock Text="{Binding Robux}" FontWeight="SemiBold" />
+                </Border>
+                <Button Content="Refresh" MinWidth="96" HorizontalAlignment="Right" Command="{Binding RefreshCommand}" />
+              </StackPanel>
             </Grid>
 
-            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-              <Border Background="#0c0c0e" CornerRadius="10" Padding="12,10">
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+              <Border Background="#0c0c0e" CornerRadius="12" Padding="14,12">
                 <StackPanel Spacing="2">
-                  <TextBlock Text="{Binding Friends}" FontSize="16" FontWeight="SemiBold" />
-                  <TextBlock Text="Friends" FontSize="12" Opacity="0.55" />
+                  <TextBlock Text="{Binding Friends}" FontSize="20" FontWeight="SemiBold" />
+                  <TextBlock Text="Friends" FontSize="12" Opacity="0.5" />
                 </StackPanel>
               </Border>
-              <Border Grid.Column="1" Background="#0c0c0e" CornerRadius="10" Padding="12,10">
+              <Border Grid.Column="1" Background="#0c0c0e" CornerRadius="12" Padding="14,12">
                 <StackPanel Spacing="2">
-                  <TextBlock Text="{Binding Followers}" FontSize="16" FontWeight="SemiBold" />
-                  <TextBlock Text="Followers" FontSize="12" Opacity="0.55" />
+                  <TextBlock Text="{Binding Followers}" FontSize="20" FontWeight="SemiBold" />
+                  <TextBlock Text="Followers" FontSize="12" Opacity="0.5" />
                 </StackPanel>
               </Border>
-              <Border Grid.Column="2" Background="#0c0c0e" CornerRadius="10" Padding="12,10">
+              <Border Grid.Column="2" Background="#0c0c0e" CornerRadius="12" Padding="14,12">
                 <StackPanel Spacing="2">
-                  <TextBlock Text="{Binding Following}" FontSize="16" FontWeight="SemiBold" />
-                  <TextBlock Text="Following" FontSize="12" Opacity="0.55" />
+                  <TextBlock Text="{Binding Following}" FontSize="20" FontWeight="SemiBold" />
+                  <TextBlock Text="Following" FontSize="12" Opacity="0.5" />
                 </StackPanel>
               </Border>
             </Grid>
 
-            <StackPanel Spacing="6">
+            <StackPanel Spacing="8">
               <TextBlock Text="About" FontWeight="SemiBold" />
-              <Border Background="#0c0c0e" CornerRadius="10" Padding="12,10">
-                <TextBlock Text="{Binding About}" TextWrapping="Wrap" />
+              <Border Background="#0c0c0e" CornerRadius="12" Padding="14,12">
+                <TextBlock Text="{Binding About}" TextWrapping="Wrap" LineHeight="20" />
               </Border>
             </StackPanel>
 
-            <StackPanel Spacing="6">
-              <TextBlock Text="Account" FontWeight="SemiBold" />
-              <Grid ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
-                <Border Background="#0c0c0e" CornerRadius="10" Padding="12,8">
-                  <StackPanel Orientation="Horizontal" Spacing="10">
-                    <TextBlock Text="Joined" Width="92" Opacity="0.6" VerticalAlignment="Center" />
-                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
-                      <Run Text="{Binding Joined}" />
-                      <Run Text="  " />
-                      <Run Text="{Binding AccountAge}" />
-                    </TextBlock>
+            <StackPanel Spacing="8">
+              <TextBlock Text="Details" FontWeight="SemiBold" />
+              <Border Background="#0c0c0e" CornerRadius="12" Padding="14,6">
+                <StackPanel>
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
+                    <StackPanel Spacing="0">
+                      <StackPanel Orientation="Horizontal" Margin="0,8">
+                        <TextBlock Classes="label" Text="Joined" />
+                        <TextBlock Classes="value" Text="{Binding Joined}" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Margin="0,8">
+                        <TextBlock Classes="label" Text="Account age" />
+                        <TextBlock Classes="value" Text="{Binding AccountAge}" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Margin="0,8">
+                        <TextBlock Classes="label" Text="Country" />
+                        <TextBlock Classes="value" Text="{Binding Country}" />
+                      </StackPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="0">
+                      <StackPanel Orientation="Horizontal" Margin="0,8">
+                        <TextBlock Classes="label" Text="Age group" />
+                        <TextBlock Classes="value" Text="{Binding AgeGroup}" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Margin="0,8">
+                        <TextBlock Classes="label" Text="2-step" />
+                        <TextBlock Classes="value" Text="{Binding TwoStep}" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Margin="0,8">
+                        <TextBlock Classes="label" Text="Voice chat" />
+                        <TextBlock Classes="value" Text="{Binding Voice}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Grid>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
+                    <TextBlock Classes="label" Text="Group" />
+                    <TextBlock Classes="value" Text="{Binding Group}" />
                   </StackPanel>
-                </Border>
-                <Border Grid.Column="1" Background="#0c0c0e" CornerRadius="10" Padding="12,8">
-                  <StackPanel Orientation="Horizontal" Spacing="10">
-                    <TextBlock Text="Country" Width="92" Opacity="0.6" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Country}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                  </StackPanel>
-                </Border>
-                <Border Grid.Row="1" Background="#0c0c0e" CornerRadius="10" Padding="12,8">
-                  <StackPanel Orientation="Horizontal" Spacing="10">
-                    <TextBlock Text="Age group" Width="92" Opacity="0.6" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding AgeGroup}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                  </StackPanel>
-                </Border>
-                <Border Grid.Row="1" Grid.Column="1" Background="#0c0c0e" CornerRadius="10" Padding="12,8">
-                  <StackPanel Orientation="Horizontal" Spacing="10">
-                    <TextBlock Text="2-step" Width="92" Opacity="0.6" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding TwoStep}" VerticalAlignment="Center" />
-                  </StackPanel>
-                </Border>
-                <Border Grid.Row="2" Background="#0c0c0e" CornerRadius="10" Padding="12,8">
-                  <StackPanel Orientation="Horizontal" Spacing="10">
-                    <TextBlock Text="Voice chat" Width="92" Opacity="0.6" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Voice}" VerticalAlignment="Center" />
-                  </StackPanel>
-                </Border>
-                <Border Grid.Row="2" Grid.Column="1" Background="#0c0c0e" CornerRadius="10" Padding="12,8">
-                  <StackPanel Orientation="Horizontal" Spacing="10">
-                    <TextBlock Text="Group" Width="92" Opacity="0.6" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Group}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                  </StackPanel>
-                </Border>
-              </Grid>
+                </StackPanel>
+              </Border>
             </StackPanel>
 
             <TextBlock Text="{Binding Status}" Opacity="0.7" TextWrapping="Wrap"

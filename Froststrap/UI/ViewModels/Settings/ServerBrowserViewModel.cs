@@ -320,9 +320,7 @@ namespace Froststrap.UI.ViewModels.Settings
         {
             try
             {
-                string playerPath = new RobloxPlayerData().ExecutablePath;
-                string deeplink = $"roblox://experiences/start?placeId={placeId}&gameInstanceId={jobId}";
-                Process.Start(playerPath, deeplink);
+                Froststrap.Utility.RobloxLaunch.Start($"roblox://experiences/start?placeId={placeId}&gameInstanceId={jobId}");
 
                 string shortId = jobId.Length > 8 ? jobId[..8] : jobId;
                 Status = $"Joining server {shortId}ù Roblox is launching.";

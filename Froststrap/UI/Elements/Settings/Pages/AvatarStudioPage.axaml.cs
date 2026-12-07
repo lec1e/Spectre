@@ -35,7 +35,7 @@ public partial class AvatarStudioPage : UserControl
             _ = Stage.ApplyAsync(document);
     }
 
-    private void OnStageStatus(string state, string? message)
+    private void OnStageStatus(string state, string? message, long? assetId)
     {
         if (_model is null || state is not ("failed" or "loading"))
             return;

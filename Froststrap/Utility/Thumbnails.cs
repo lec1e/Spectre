@@ -35,9 +35,13 @@
 
                 List<int> completedIndices = [];
 
+                if (json.Data is null)
+                    break;
+
                 foreach (var item in json.Data)
                 {
-                    int originalIndex = int.Parse(item.RequestId!);
+                    if (item.RequestId is null || !int.TryParse(item.RequestId, out int originalIndex) || originalIndex < 0 || originalIndex >= urls.Length)
+                        continue;
 
                     if (item.State == "Completed")
                     {

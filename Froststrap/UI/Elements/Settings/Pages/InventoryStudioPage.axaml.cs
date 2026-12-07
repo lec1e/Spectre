@@ -38,10 +38,16 @@ public partial class InventoryStudioPage : UserControl
             _ = Stage.ApplyAsync(document);
     }
 
-    private void OnStageStatus(string state, string? message)
+    private void OnStageStatus(string state, string? message, long? assetId)
     {
         if (_model is null)
             return;
+
+        if (state == "shown")
+        {
+            _model.NotePreviewShown(assetId);
+            return;
+        }
 
         if (state is not ("failed" or "loading"))
             return;
@@ -50,7 +56,7 @@ public partial class InventoryStudioPage : UserControl
             ? message ?? "That preview could not be opened."
             : "Opening the preview…";
         if (state == "failed")
-            _model.UseLiveModelFallback();
+            _model.UseLiveModelFallback(assetId);
     }
 
     private void PreviewPressed(object? sender, PointerPressedEventArgs e)

@@ -108,6 +108,6 @@ internal class SubplaceJoinDialogViewModel : NotifyPropertyChangedViewModel
         else if (!string.IsNullOrEmpty(jobId))
             deeplink += "&gameInstanceId=" + Uri.EscapeDataString(jobId);
 
-        Process.Start(new ProcessStartInfo(deeplink) { UseShellExecute = true });
+        Froststrap.Utility.RobloxLaunch.Start(deeplink);
     }
 }

@@ -14,6 +14,7 @@ public sealed class InventoryItemRow : NotifyPropertyChangedViewModel
     public required string TypeName { get; init; }
     public string TypeLabel => AccountStudioClient.TypeLabel(TypeName);
     public string PriceText { get; init; } = "";
+    public string Description { get; init; } = "";
 
     private Bitmap? _image;
     public Bitmap? Image { get => _image; set => SetProperty(ref _image, value); }
@@ -24,8 +25,7 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
     private readonly AccountStudioClient _client = new();
     private readonly Dictionary<string, (List<InventoryItemRow> Items, string? Cursor)> _pages = [];
     private AccountMesh? _mesh;
-    private bool _usedLiveModel;
-    private bool _accessoryFallback;
+    private int _previewStep;
     private float _yaw = 0.7f;
     private float _pitch = 0.2f;
     private int _renderGeneration;
@@ -61,7 +61,7 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
     public InventoryStudioViewModel()
     {
         SelectCategoryCommand = new AsyncRelayCommand<string>(category => LoadCategoryAsync(category ?? "accessories", append: false));
-        SelectItemCommand = new AsyncRelayCommand<long>(SelectAsync);
+        SelectItemCommand = new AsyncRelayCommand<object?>(SelectFromParameter);
         LoadMoreCommand = new AsyncRelayCommand(() => LoadCategoryAsync(_categoryId, append: true));
         WearCommand = new AsyncRelayCommand(WearAsync);
         DownloadCommand = new AsyncRelayCommand(DownloadAsync);
@@ -289,7 +289,8 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
             var seen = stored.Select(item => item.Id).ToHashSet();
             var cursor = append && _pages.TryGetValue(categoryId, out var existing) ? existing.Cursor : null;
             var label = Categories.First(category => category.Id == categoryId).Label.ToLowerInvariant();
-            for (var pageNumber = 0; pageNumber < 40; pageNumber++)
+            var pageCap = categoryId == "badges" ? 1 : 40;
+            for (var pageNumber = 0; pageNumber < pageCap; pageNumber++)
             {
                 var page = await _client.GetInventoryAsync(categoryId, cursor, CancellationToken.None);
                 if (ticket != _loadTicket)
@@ -305,7 +306,8 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
                         Id = item.Id,
                         Name = item.Name,
                         TypeName = string.IsNullOrWhiteSpace(item.TypeName) ? label : item.TypeName,
-                        PriceText = AccountStudioClient.TypeLabel(item.TypeName)
+                        PriceText = AccountStudioClient.TypeLabel(item.TypeName),
+                        Description = item.Description
                     });
                 }
 
@@ -366,8 +368,10 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
             }
             foreach (var row in rows)
             {
-                if (thumbs.TryGetValue(row.Id, out var url))
-                    row.Image = await AccountImages.LoadAsync(_client, url);
+                if (!thumbs.TryGetValue(row.Id, out var url))
+                    continue;
+                var image = await AccountImages.LoadAsync(_client, url);
+                await Dispatcher.UIThread.InvokeAsync(() => row.Image = image);
             }
         }
         catch (Exception ex)
@@ -376,42 +380,90 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
         }
     }
 
-    private async Task SelectAsync(long id)
+    private Task SelectFromParameter(object? parameter)
     {
-        var row = VisibleItems.FirstOrDefault(item => item.Id == id);
-        if (row is null)
-            return;
-
-        AccountAudio.Stop();
-        IsPlaying = false;
-        Selected = row;
-        ShowingModel = false;
-        _mesh = null;
-        ShowLive = false;
-        Preview = row.Image;
-        Details = $"{row.Name}\n{row.TypeLabel}";
-        if (_categoryId is "badges" or "passes" or "bundles")
-            return;
-
         try
         {
-            var details = await _client.GetDetailsAsync(id, CancellationToken.None);
-            var price = !details.ForSale ? "Off sale" : details.Price is null ? "Free" : $"R$ {details.Price}";
-            Details = $"{details.Name}\n{row.TypeLabel}    {price}\n{details.Creator}\n\n{details.Description}";
-        }
-        catch (RobloxApiException ex)
-        {
-            Details = $"{row.Name}\n{row.TypeLabel}\n\n{ex.Message}";
-        }
+            if (parameter is null)
+                return Task.CompletedTask;
 
-        if (ShowMotion)
-        {
-            await ShowLiveAsync(row);
-            return;
+            var id = parameter switch
+            {
+                long value => value,
+                int value => value,
+                string text when long.TryParse(text, System.Globalization.NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) => parsed,
+                _ => Convert.ToInt64(parameter, CultureInfo.InvariantCulture)
+            };
+            return SelectAsync(id);
         }
+        catch (Exception ex)
+        {
+            Status = "That item could not be opened.";
+            App.Logger.WriteException("Inventory", ex);
+            return Task.CompletedTask;
+        }
+    }
 
-        if (CanDownload3D)
-            await ShowMeshPreviewAsync(row);
+    private async Task SelectAsync(long id)
+    {
+        try
+        {
+            var row = VisibleItems.FirstOrDefault(item => item.Id == id);
+            if (row is null)
+                return;
+
+            AccountAudio.Stop();
+            IsPlaying = false;
+            Selected = row;
+            ShowingModel = false;
+            _mesh = null;
+            _previewStep = 0;
+            ShowLive = false;
+            Preview = row.Image;
+            Details = string.IsNullOrWhiteSpace(row.Description)
+                ? $"{row.Name}\n{row.TypeLabel}"
+                : $"{row.Name}\n{row.TypeLabel}\n\n{row.Description}";
+            if (_categoryId is "badges" or "passes" or "bundles")
+                return;
+
+            try
+            {
+                var details = await _client.GetDetailsAsync(id, CancellationToken.None);
+                var price = !details.ForSale ? "Off sale" : details.Price is null ? "Free" : $"R$ {details.Price}";
+                var description = string.IsNullOrWhiteSpace(details.Description) ? "" : "\n\n" + details.Description;
+                Details = $"{details.Name}\n{row.TypeLabel}    {price}\n{details.Creator}{description}";
+            }
+            catch (RobloxApiException ex)
+            {
+                Details = string.IsNullOrWhiteSpace(row.Description)
+                    ? $"{row.Name}\n{row.TypeLabel}\n\n{ex.Message}"
+                    : $"{row.Name}\n{row.TypeLabel}\n\n{row.Description}";
+            }
+
+            if (ShowAudio)
+                return;
+
+            if (ShowMotion)
+            {
+                await ShowLiveAsync(row);
+                return;
+            }
+
+            if (row.TypeName == "AvatarBackground" || _categoryId == "backgrounds")
+            {
+                await ShowBackgroundAsync(row);
+                return;
+            }
+
+            if (CanDownload3D)
+                await ShowMeshPreviewAsync(row);
+        }
+        catch (Exception ex)
+        {
+            ShowLive = false;
+            Status = "That item could not be opened.";
+            App.Logger.WriteException("Inventory", ex);
+        }
     }
 
     private void NotifyActions()
@@ -448,7 +500,7 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
                 "IdleAnimation" => "set.idle." + row.Id.ToString(CultureInfo.InvariantCulture),
                 _ => "emote." + row.Id.ToString(CultureInfo.InvariantCulture)
             };
-            PublishLive($"Playing {row.Name} on your avatar.", "outfit", row.Id, animation, _avatar);
+            PublishLive($"Playing {row.Name} on your avatar.", "outfit", row.Id, animation, _avatar, playing: true);
         }
         catch (Exception ex)
         {
@@ -458,54 +510,65 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
         }
     }
 
-    private static bool IsWornMesh(string typeName) => typeName is "Hat" or "HairAccessory" or "FaceAccessory" or "NeckAccessory" or "ShoulderAccessory" or "FrontAccessory" or "BackAccessory" or "WaistAccessory" or "Gear";
+    private static bool WearsOnBody(string typeName) => typeName is "Shirt" or "Pants" or "TShirt";
+
+    private async Task ShowBackgroundAsync(InventoryItemRow row)
+    {
+        ShowLive = true;
+        OnPropertyChanged(nameof(ShowPhoto));
+        _previewStep = 1;
+        try
+        {
+            _avatar ??= await _client.GetAvatarAsync(CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is RobloxApiException or HttpRequestException)
+        {
+            _avatar = null;
+        }
+
+        if (Selected?.Id != row.Id)
+            return;
+
+        PublishLive($"Opening {row.Name}…", "outfit", row.Id, "idle:0", _avatar, row.Id, false);
+    }
 
     private async Task ShowMeshPreviewAsync(InventoryItemRow row)
     {
         ShowLive = true;
         OnPropertyChanged(nameof(ShowPhoto));
-        _usedLiveModel = false;
-        if (IsWornMesh(row.TypeName) || _categoryId is "accessories" or "gear")
+        _previewStep = 1;
+        if (WearsOnBody(row.TypeName) || _categoryId == "classic")
         {
-            _accessoryFallback = true;
-            Status = $"Opening {row.Name}…";
-            LiveDocument = JsonSerializer.Serialize(new { kind = "item", assetId = row.Id });
-            LiveChanged?.Invoke(this, EventArgs.Empty);
+            PublishOnBody(row);
             return;
         }
 
-        try
-        {
-            await ShowTexturedModelAsync(row);
-        }
-        catch (Exception ex) when (ex is RobloxApiException or HttpRequestException or InvalidOperationException)
-        {
-            App.Logger.WriteException("Inventory", ex);
-            _usedLiveModel = true;
-            PublishLiveModel(row);
-        }
+        Status = $"Opening {row.Name}…";
+        LiveDocument = JsonSerializer.Serialize(new { kind = _categoryId == "models" ? "model" : "item", assetId = row.Id, assetType = row.TypeName });
+        LiveChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public void UseLiveModelFallback()
+    public void NotePreviewShown(long? assetId)
     {
-        if (Selected is null || !CanDownload3D)
+        if (_previewStep != 1 || (assetId is > 0 && Selected?.Id != assetId))
             return;
 
-        if (_accessoryFallback)
-        {
-            _accessoryFallback = false;
-            _ = ShowAccessoryMeshAsync(Selected);
-            return;
-        }
-
-        if (_usedLiveModel)
-            return;
-
-        _usedLiveModel = true;
-        PublishLiveModel(Selected);
+        _previewStep = 2;
+        Status = "Drag the model to turn it.";
     }
 
-    private async Task ShowAccessoryMeshAsync(InventoryItemRow row)
+    public void UseLiveModelFallback(long? assetId)
+    {
+        if (Selected is null || !CanDownload3D || _previewStep != 1)
+            return;
+        if (assetId is > 0 && assetId != Selected.Id)
+            return;
+
+        _previewStep = 2;
+        _ = ShowTexturedFallbackAsync(Selected);
+    }
+
+    private async Task ShowTexturedFallbackAsync(InventoryItemRow row)
     {
         try
         {
@@ -513,18 +576,46 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
         }
         catch (Exception ex) when (ex is RobloxApiException or HttpRequestException or InvalidOperationException)
         {
-            if (_usedLiveModel || Selected?.Id != row.Id)
+            if (Selected?.Id != row.Id)
                 return;
 
-            _usedLiveModel = true;
-            PublishLiveModel(row);
+            App.Logger.WriteException("Inventory", ex);
+            ShowLive = false;
+            OnPropertyChanged(nameof(ShowPhoto));
+            Status = "This item has no 3D preview.";
         }
     }
 
-    private void PublishLiveModel(InventoryItemRow row)
+    private void PublishOnBody(InventoryItemRow row)
     {
         Status = "Drag the model to turn it.";
-        LiveDocument = JsonSerializer.Serialize(new { kind = "model", assetId = row.Id });
+        const string grey = "#A3A2A5";
+        LiveDocument = JsonSerializer.Serialize(new
+        {
+            kind = "outfit",
+            assetId = row.Id,
+            animation = "idle:0",
+            speed = 1,
+            playing = false,
+            outfit = new
+            {
+                playerAvatarType = "R15",
+                scale = new { height = 1, width = 1, head = 1, depth = 1, proportion = 0, bodyType = 0 },
+                bodyColor3s = new
+                {
+                    headColor3 = grey,
+                    torsoColor3 = grey,
+                    leftArmColor3 = grey,
+                    rightArmColor3 = grey,
+                    leftLegColor3 = grey,
+                    rightLegColor3 = grey
+                },
+                assets = new[]
+                {
+                    new { id = row.Id, name = row.Name, assetType = new { name = row.TypeName } }
+                }
+            }
+        });
         LiveChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -560,11 +651,13 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
         LiveChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void PublishLive(string status, string kind, long assetId, string animation, AvatarSnapshot? avatar)
+    private void PublishLive(string status, string kind, long assetId, string animation, AvatarSnapshot? avatar, long backgroundOverride = -1, bool playing = true)
     {
         Status = status;
         var paint = avatar?.Paint ?? new BodyPaint("A3A2A5", "A3A2A5", "A3A2A5", "A3A2A5", "A3A2A5", "A3A2A5", 1, 1, 1, 0, 0);
         IReadOnlyList<WornAsset> worn = avatar?.Assets ?? [];
+        var equippedBackground = worn.FirstOrDefault(asset => asset.TypeName == "AvatarBackground")?.Id ?? 0;
+        var backgroundId = backgroundOverride >= 0 ? backgroundOverride : equippedBackground;
         if (animation.StartsWith("mood.", StringComparison.Ordinal))
         {
             var head = worn.FirstOrDefault(asset => asset.TypeName is "DynamicHead" or "Head");
@@ -575,13 +668,15 @@ public sealed class InventoryStudioViewModel : NotifyPropertyChangedViewModel
                     .ToArray();
             }
         }
+        worn = worn.Where(asset => asset.TypeName != "AvatarBackground").ToArray();
         LiveDocument = JsonSerializer.Serialize(new
         {
             kind,
             assetId,
             animation,
             speed = 1,
-            playing = true,
+            playing,
+            backgroundId,
             outfit = new
             {
                 playerAvatarType = string.IsNullOrWhiteSpace(avatar?.RigType) ? "R15" : avatar.RigType,

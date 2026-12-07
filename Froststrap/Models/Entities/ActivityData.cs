@@ -165,13 +165,7 @@ namespace Froststrap.Models.Entities
 			{
 				App.Logger.WriteLine("ActivityData::RejoinServer", $"Rejoining server: {PlaceId}/{JobId} accessCode={(string.IsNullOrEmpty(AccessCode) ? "none" : "yes")}");
 
-				string robloxUri = GetInviteDeeplink(true);
-
-				Process.Start(new ProcessStartInfo
-				{
-					FileName = robloxUri,
-					UseShellExecute = true
-				});
+				Utility.RobloxLaunch.Start(GetInviteDeeplink(true));
 
 				if (CloseRoblox)
 					CloseRobloxProcesses();

@@ -263,11 +263,7 @@ namespace Froststrap.UI.ViewModels.Settings
             if (string.IsNullOrWhiteSpace(accessCode))
                 return;
 
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = $"roblox://experiences/start?placeId={game.PlaceId}&accessCode={Uri.EscapeDataString(accessCode)}",
-                UseShellExecute = true
-            });
+            Froststrap.Utility.RobloxLaunch.Start($"roblox://experiences/start?placeId={game.PlaceId}&accessCode={Uri.EscapeDataString(accessCode)}");
         }
 
         private static Window? GetOwnerWindow()

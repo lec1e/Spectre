@@ -273,7 +273,7 @@ internal class RobloxServersDialogViewModel : NotifyPropertyChangedViewModel, ID
         else if (!string.IsNullOrEmpty(jobId))
             deeplink += "&gameInstanceId=" + Uri.EscapeDataString(jobId);
 
-        Process.Start(new ProcessStartInfo(deeplink) { UseShellExecute = true });
+        Froststrap.Utility.RobloxLaunch.Start(deeplink);
     }
 
     public void Dispose()

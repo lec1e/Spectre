@@ -430,11 +430,7 @@ namespace Froststrap.UI.ViewModels
             if (content == null) return;
             Clear();
 
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = $"roblox://experiences/start?placeId={content.RootPlaceId}",
-                UseShellExecute = true
-            });
+            Froststrap.Utility.RobloxLaunch.Start($"roblox://experiences/start?placeId={content.RootPlaceId}");
 
             MainWindow.ShowGlobalNotification(
             Strings.Menu_SearchBar_JoiningGame,

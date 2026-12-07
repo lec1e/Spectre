@@ -116,12 +116,15 @@
                        Text="{Binding VolumeText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
               <Slider Grid.Column="2" Minimum="0" Maximum="1" Value="{Binding Volume}" VerticalAlignment="Center" />
             </Grid>
-            <TextBlock Text="{Binding Details}" TextWrapping="Wrap" FontSize="12" MaxHeight="72" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Content="Wear" Classes="accent" MinWidth="84" Command="{Binding WearCommand}" IsVisible="{Binding CanWear}" />
-              <Button Content="Download" MinWidth="96" Command="{Binding DownloadCommand}" IsVisible="{Binding CanDownload}" />
-              <Button Content="Download 3D" MinWidth="110" Command="{Binding DownloadModelCommand}" IsVisible="{Binding CanDownload3D}" />
-            </StackPanel>
+            <controls:WheelScroll MaxHeight="96">
+              <TextBlock Text="{Binding Details}" TextWrapping="Wrap" FontSize="12" />
+            </controls:WheelScroll>
+            <WrapPanel Orientation="Horizontal">
+              <Button Content="{Binding PlayLabel}" Classes="accent" MinWidth="72" Margin="0,0,8,8" Command="{Binding TogglePlayCommand}" IsVisible="{Binding ShowAudio}" />
+              <Button Content="Wear" Classes="accent" MinWidth="72" Margin="0,0,8,8" Command="{Binding WearCommand}" IsVisible="{Binding CanWear}" />
+              <Button Content="Download" MinWidth="88" Margin="0,0,8,8" Command="{Binding DownloadCommand}" IsVisible="{Binding CanDownload}" />
+              <Button Content="Download 3D" MinWidth="108" Margin="0,0,8,8" Command="{Binding DownloadModelCommand}" IsVisible="{Binding CanDownload3D}" />
+            </WrapPanel>
           </StackPanel>
           </Grid>
         </Grid>

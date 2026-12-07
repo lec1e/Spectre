@@ -34,12 +34,13 @@ public partial class AccountStage : NativeControlHost
     private bool _scriptReady;
     private int _file;
 
-    public event Action<string, string?>? StatusChanged;
+    public event Action<string, string?, long?>? StatusChanged;
+    private int _applyTicket;
 
     public Task ApplyAsync(string? document)
     {
         _pending = document;
-        return FlushAsync();
+        return FlushAsync(++_applyTicket);
     }
 
     protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
@@ -72,6 +73,13 @@ public partial class AccountStage : NativeControlHost
         base.OnSizeChanged(e);
         Fit();
         Dispatcher.UIThread.Post(Fit, DispatcherPriority.Render);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty && IsVisible)
+            Dispatcher.UIThread.Post(Fit, DispatcherPriority.Loaded);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -185,14 +193,17 @@ public partial class AccountStage : NativeControlHost
             {
                 var state = root.TryGetProperty("state", out var stateValue) ? stateValue.GetString() ?? "" : "";
                 var message = root.TryGetProperty("message", out var messageValue) && messageValue.ValueKind == JsonValueKind.String ? messageValue.GetString() : null;
+                long? assetId = root.TryGetProperty("assetId", out var assetValue) && assetValue.ValueKind == JsonValueKind.Number && assetValue.TryGetInt64(out var parsed) && parsed > 0
+                    ? parsed
+                    : null;
                 App.Logger.WriteLine("AccountStage", string.IsNullOrWhiteSpace(message) ? state : state + ": " + message);
                 if (state == "ready")
                 {
                     _scriptReady = true;
-                    await FlushAsync();
+                    await FlushAsync(_applyTicket);
                 }
                 else
-                    StatusChanged?.Invoke(state, message);
+                    StatusChanged?.Invoke(state, message, assetId);
                 return;
             }
 
@@ -246,7 +257,7 @@ public partial class AccountStage : NativeControlHost
         }
     }
 
-    private async Task FlushAsync()
+    private async Task FlushAsync(int ticket)
     {
         try
         {
@@ -255,12 +266,15 @@ public partial class AccountStage : NativeControlHost
         catch (Exception ex)
         {
             App.Logger.WriteException("AccountStage", ex);
-            StatusChanged?.Invoke("failed", "The 3D view could not open.");
+            StatusChanged?.Invoke("failed", "The 3D view could not open.", null);
             return;
         }
 
+        if (ticket != _applyTicket || !_scriptReady)
+            return;
+
         var document = _pending;
-        if (!_scriptReady || string.IsNullOrWhiteSpace(document))
+        if (string.IsNullOrWhiteSpace(document) || ticket != _applyTicket)
             return;
 
         await PostAsync(JsonDocument.Parse(document));

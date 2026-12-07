@@ -947,12 +947,7 @@ namespace Froststrap.Integrations
                         return false;
                 }
 
-                string robloxUri = $"roblox://experiences/start?placeId={placeId}&gameInstanceId={result.ServerId}";
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = robloxUri,
-                    UseShellExecute = true
-                });
+                Froststrap.Utility.RobloxLaunch.Start($"roblox://experiences/start?placeId={placeId}&gameInstanceId={result.ServerId}");
 
                 return true;
             }

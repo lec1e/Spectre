@@ -80,6 +80,7 @@ public sealed class AvatarStudioViewModel : NotifyPropertyChangedViewModel
     public ICommand RemoveCommand { get; }
     public ICommand PreviewCommand { get; }
     public ICommand TogglePlayCommand { get; }
+    public ICommand SetRigCommand { get; }
 
     public AvatarStudioViewModel()
     {
@@ -92,6 +93,7 @@ public sealed class AvatarStudioViewModel : NotifyPropertyChangedViewModel
         RemoveCommand = new AsyncRelayCommand<long>(RemoveAsync);
         PreviewCommand = new AsyncRelayCommand<long>(PreviewWornAsync);
         TogglePlayCommand = new RelayCommand(TogglePlay);
+        SetRigCommand = new AsyncRelayCommand<string>(SetRigAsync);
         _playTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
         _playTimer.Tick += (_, _) => AdvancePlayback();
         AccountVault.Changed += () => Dispatcher.UIThread.Post(() => _ = LoadAsync(false));
@@ -106,7 +108,21 @@ public sealed class AvatarStudioViewModel : NotifyPropertyChangedViewModel
     public bool Is3D { get => _is3D; set => SetProperty(ref _is3D, value); }
     public string Status { get => _status; set => SetProperty(ref _status, value); }
     public string Heading { get => _heading; set => SetProperty(ref _heading, value); }
-    public string Rig { get => _rig; set => SetProperty(ref _rig, value); }
+    public string Rig
+    {
+        get => _rig;
+        set
+        {
+            if (SetProperty(ref _rig, value))
+            {
+                OnPropertyChanged(nameof(IsR6));
+                OnPropertyChanged(nameof(IsR15));
+            }
+        }
+    }
+
+    public bool IsR6 => string.Equals(Rig, "R6", StringComparison.OrdinalIgnoreCase);
+    public bool IsR15 => !IsR6;
     public Bitmap? Portrait { get => _portrait; set => SetProperty(ref _portrait, value); }
     public int WornCount => Groups.Sum(group => group.Items.Count);
     public string PreviewTitle { get => _previewTitle; set => SetProperty(ref _previewTitle, value); }
@@ -236,6 +252,28 @@ public sealed class AvatarStudioViewModel : NotifyPropertyChangedViewModel
         }
 
         _ = RenderAsync();
+    }
+
+    private async Task SetRigAsync(string? rig)
+    {
+        if (rig is not ("R6" or "R15") || string.Equals(Rig, rig, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var previous = Rig;
+        Rig = rig;
+        Status = $"Switching the avatar to {rig}…";
+        try
+        {
+            await _client.SetRigAsync(rig, CancellationToken.None);
+            await LoadAsync(redraw: false);
+            Status = $"Avatar is {rig}.";
+        }
+        catch (Exception ex)
+        {
+            Rig = previous;
+            Status = ex is RobloxApiException or HttpRequestException ? ex.Message : "Roblox did not switch that avatar.";
+            App.Logger.WriteException("Avatar", ex);
+        }
     }
 
     private async Task LoadAsync(bool redraw)
@@ -548,14 +586,17 @@ public sealed class AvatarStudioViewModel : NotifyPropertyChangedViewModel
         var paint = tryingOn
             ? new BodyPaint("A3A2A5", "A3A2A5", "A3A2A5", "A3A2A5", "A3A2A5", "A3A2A5", 1, 1, 1, 0, 0)
             : _paint;
-        var worn = tryingOn ? _tryOn! : _worn;
+        var worn = (tryingOn ? _tryOn! : _worn).Where(asset => asset.TypeName != "AvatarBackground").ToArray();
+        var backgroundId = PreviewBackgroundId();
         LiveDocument = JsonSerializer.Serialize(new
         {
             kind,
             assetId = _liveAssetId,
+            assetType = _previewType,
             animation = AnimationToken(),
             speed = Speed,
             playing = IsPlaying,
+            backgroundId,
             outfit = new
             {
                 playerAvatarType = string.IsNullOrWhiteSpace(Rig) ? "R15" : Rig,
@@ -633,7 +674,15 @@ public sealed class AvatarStudioViewModel : NotifyPropertyChangedViewModel
     private static bool IsHeadless(WornAsset head) =>
         head.Id is 15093053680 or 134082579 || head.Name.Contains("headless", StringComparison.OrdinalIgnoreCase);
 
-    private static bool StandsAlone(string typeName) => typeName is "Hat" or "HairAccessory" or "FaceAccessory" or "NeckAccessory" or "ShoulderAccessory" or "FrontAccessory" or "BackAccessory" or "WaistAccessory";
+    private long PreviewBackgroundId()
+    {
+        var trying = _tryOn?.FirstOrDefault(asset => asset.TypeName == "AvatarBackground");
+        if (trying is not null)
+            return trying.Id;
+        return _worn.FirstOrDefault(asset => asset.TypeName == "AvatarBackground")?.Id ?? 0;
+    }
+
+    private static bool StandsAlone(string typeName) => typeName is "Hat" or "HairAccessory" or "FaceAccessory" or "NeckAccessory" or "ShoulderAccessory" or "FrontAccessory" or "BackAccessory" or "WaistAccessory" or "Gear" or "Head" or "DynamicHead" or "Torso" or "RightArm" or "LeftArm" or "LeftLeg" or "RightLeg" or "EyebrowAccessory" or "EyelashAccessory" or "TShirtAccessory" or "ShirtAccessory" or "PantsAccessory" or "JacketAccessory" or "SweaterAccessory" or "ShortsAccessory" or "LeftShoeAccessory" or "RightShoeAccessory" or "DressSkirtAccessory";
 
     private static bool IsMotion(string? typeName) => typeName is "EmoteAnimation" or "MoodAnimation" or "WalkAnimation" or "RunAnimation" or "JumpAnimation" or "FallAnimation" or "ClimbAnimation" or "SwimAnimation" or "IdleAnimation";
 

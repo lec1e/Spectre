@@ -33,6 +33,7 @@ public sealed class AccountStudioClient
         new("layered", "Layered clothing", "TShirtAccessory,ShirtAccessory,PantsAccessory,JacketAccessory,SweaterAccessory,ShortsAccessory,LeftShoeAccessory,RightShoeAccessory,DressSkirtAccessory"),
         new("bodies", "Heads and bodies", "DynamicHead,Head,EyebrowAccessory,EyelashAccessory,Torso,RightArm,LeftArm,LeftLeg,RightLeg"),
         new("faces", "Faces", "Face"),
+        new("backgrounds", "Backgrounds", "AvatarBackground"),
         new("bundles", "Bundles", null),
         new("emotes", "Emotes", "EmoteAnimation"),
         new("animations", "Animations", "ClimbAnimation,FallAnimation,IdleAnimation,JumpAnimation,RunAnimation,SwimAnimation,WalkAnimation,MoodAnimation"),
@@ -78,6 +79,7 @@ public sealed class AccountStudioClient
         "LeftLeg" => "Left leg",
         "RightLeg" => "Right leg",
         "Face" => "Face",
+        "AvatarBackground" => "Background",
         "EmoteAnimation" => "Emote",
         "ClimbAnimation" => "Climb",
         "FallAnimation" => "Fall",
@@ -103,6 +105,7 @@ public sealed class AccountStudioClient
         "TShirtAccessory" or "ShirtAccessory" or "PantsAccessory" or "JacketAccessory" or "SweaterAccessory" or "ShortsAccessory" or "LeftShoeAccessory" or "RightShoeAccessory" or "DressSkirtAccessory" => "Layered clothing",
         "DynamicHead" or "Head" or "Torso" or "RightArm" or "LeftArm" or "LeftLeg" or "RightLeg" or "EyebrowAccessory" or "EyelashAccessory" => "Heads and bodies",
         "Face" => "Faces",
+        "AvatarBackground" => "Backgrounds",
         "EmoteAnimation" => "Emotes",
         "ClimbAnimation" or "FallAnimation" or "IdleAnimation" or "JumpAnimation" or "RunAnimation" or "SwimAnimation" or "WalkAnimation" or "MoodAnimation" => "Animations",
         "Gear" => "Gear",
@@ -155,6 +158,7 @@ public sealed class AccountStudioClient
             asset.AssetType?.Name ?? "",
             TypeLabel(asset.AssetType?.Name),
             GroupFor(asset.AssetType?.Name))).ToList() ?? [];
+        AppendBackground(json, assets);
 
         var emotes = avatar.Emotes?.Select(emote => new WornAsset(
             emote.AssetId,
@@ -341,7 +345,12 @@ public sealed class AccountStudioClient
                     if (id <= 0)
                         continue;
                     var name = FieldText(row, "name");
-                    items.Add(new InventoryAsset(id, string.IsNullOrWhiteSpace(name) ? "Badge" : name, "Badge"));
+                    if (string.IsNullOrWhiteSpace(name))
+                        name = FieldText(row, "displayName");
+                    var description = FieldText(row, "description");
+                    if (string.IsNullOrWhiteSpace(description))
+                        description = FieldText(row, "displayDescription");
+                    items.Add(new InventoryAsset(id, string.IsNullOrWhiteSpace(name) ? "Badge" : name, "Badge", description));
                 }
             }
         }
@@ -431,9 +440,16 @@ public sealed class AccountStudioClient
             ? priceElement.GetInt64()
             : (long?)null;
         var forSale = json.TryGetProperty("IsForSale", out var sale) && sale.ValueKind == JsonValueKind.True;
-        var creator = json.TryGetProperty("Creator", out var creatorElement) ? creatorElement.GetProperty("Name").GetString() : null;
-        var description = json.TryGetProperty("Description", out var descriptionElement) ? descriptionElement.GetString() : null;
-        var name = json.TryGetProperty("Name", out var nameElement) ? nameElement.GetString() : null;
+        string? creator = null;
+        if (json.TryGetProperty("Creator", out var creatorElement) && creatorElement.ValueKind == JsonValueKind.Object
+            && creatorElement.TryGetProperty("Name", out var creatorName) && creatorName.ValueKind == JsonValueKind.String)
+            creator = creatorName.GetString();
+        var description = json.TryGetProperty("Description", out var descriptionElement) && descriptionElement.ValueKind == JsonValueKind.String
+            ? descriptionElement.GetString()
+            : null;
+        var name = json.TryGetProperty("Name", out var nameElement) && nameElement.ValueKind == JsonValueKind.String
+            ? nameElement.GetString()
+            : null;
         return new AssetDetails(name ?? "Item", description ?? "", creator ?? "", price, forSale);
     }
 
@@ -482,30 +498,75 @@ public sealed class AccountStudioClient
         return new MarketplacePage(items, string.IsNullOrEmpty(next) ? null : next);
     }
 
-    public async Task BuyAssetAsync(long assetId, long expectedPrice, CancellationToken token)
+    public async Task BuyAssetAsync(long assetId, long expectedPrice, CancellationToken token, long catalogProductId = 0, long catalogSellerId = 0)
     {
-        var json = await GetJsonAsync(UrlBuilder.BuildApiUrl("economy", $"v2/assets/{assetId}/details"), token);
-        var forSale = json.TryGetProperty("IsForSale", out var sale) && sale.ValueKind == JsonValueKind.True;
-        var price = json.TryGetProperty("PriceInRobux", out var priceElement) && priceElement.ValueKind == JsonValueKind.Number
-            ? priceElement.GetInt64()
+        var productId = catalogProductId;
+        var sellerId = catalogSellerId;
+        JsonElement? details = null;
+        try
+        {
+            details = await GetJsonAsync(UrlBuilder.BuildApiUrl("economy", $"v2/assets/{assetId}/details"), token);
+        }
+        catch (RobloxApiException) when (catalogProductId > 0 && catalogSellerId > 0)
+        {
+        }
+
+        if (details is JsonElement json)
+        {
+            var forSale = json.TryGetProperty("IsForSale", out var sale) && sale.ValueKind == JsonValueKind.True;
+            var price = json.TryGetProperty("PriceInRobux", out var priceElement) && priceElement.ValueKind == JsonValueKind.Number
+                ? priceElement.GetInt64()
+                : (long?)null;
+            if (forSale && price is long listed && listed != expectedPrice)
+                throw new RobloxApiException(listed == 0 ? "The price changed to free. Check it before you buy." : $"The price changed to R$ {listed}. Check it before you buy.");
+
+            var listedProduct = json.TryGetProperty("ProductId", out var product) && product.ValueKind == JsonValueKind.Number ? product.GetInt64() : 0;
+            if (listedProduct > 0)
+                productId = listedProduct;
+            if (json.TryGetProperty("Creator", out var creator) && creator.ValueKind == JsonValueKind.Object)
+            {
+                if (creator.TryGetProperty("CreatorTargetId", out var target) && target.ValueKind == JsonValueKind.Number && target.TryGetInt64(out var targetId) && targetId > 0)
+                    sellerId = targetId;
+                else if (creator.TryGetProperty("Id", out var id) && id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out var creatorId) && creatorId > 0)
+                    sellerId = creatorId;
+            }
+
+            if (!forSale && productId <= 0)
+                throw new RobloxApiException("This item is no longer for sale.");
+        }
+
+        await PurchaseProductAsync(productId, sellerId, expectedPrice, token);
+    }
+
+    public async Task BuyBundleAsync(long bundleId, long expectedPrice, CancellationToken token)
+    {
+        var json = await GetJsonAsync(UrlBuilder.BuildApiUrl("catalog", $"v1/bundles/{bundleId}/details"), token);
+        var productElement = json.TryGetProperty("product", out var product) && product.ValueKind == JsonValueKind.Object ? product : json;
+        var forSale = productElement.TryGetProperty("isForSale", out var sale) && sale.ValueKind == JsonValueKind.True
+            || productElement.TryGetProperty("isPublicDomain", out var free) && free.ValueKind == JsonValueKind.True;
+        var price = productElement.TryGetProperty("priceInRobux", out var priceElement) && priceElement.ValueKind == JsonValueKind.Number && priceElement.TryGetInt64(out var listed)
+            ? listed
             : (long?)null;
         if (!forSale || price is null)
-            throw new RobloxApiException("This item is no longer for sale.");
+            throw new RobloxApiException("This bundle is no longer for sale.");
         if (price.Value != expectedPrice)
             throw new RobloxApiException(price.Value == 0 ? "The price changed to free. Check it before you buy." : $"The price changed to R$ {price.Value}. Check it before you buy.");
 
-        var productId = json.TryGetProperty("ProductId", out var product) && product.ValueKind == JsonValueKind.Number ? product.GetInt64() : 0;
+        var productId = productElement.TryGetProperty("id", out var idElement) && idElement.ValueKind == JsonValueKind.Number && idElement.TryGetInt64(out var productValue)
+            ? productValue
+            : LongField(json, "productId");
         var sellerId = 0L;
-        if (json.TryGetProperty("Creator", out var creator) && creator.ValueKind == JsonValueKind.Object)
-        {
-            if (creator.TryGetProperty("Id", out var id) && id.ValueKind == JsonValueKind.Number)
-                sellerId = id.GetInt64();
-            else if (creator.TryGetProperty("CreatorTargetId", out var target) && target.ValueKind == JsonValueKind.Number)
-                sellerId = target.GetInt64();
-        }
+        if (json.TryGetProperty("creator", out var creator) && creator.ValueKind == JsonValueKind.Object
+            && creator.TryGetProperty("id", out var creatorId) && creatorId.ValueKind == JsonValueKind.Number)
+            sellerId = creatorId.GetInt64();
 
+        await PurchaseProductAsync(productId, sellerId, expectedPrice, token);
+    }
+
+    private async Task PurchaseProductAsync(long productId, long sellerId, long expectedPrice, CancellationToken token)
+    {
         if (productId <= 0 || sellerId <= 0)
-            throw new RobloxApiException("Buy this item on the Roblox website.");
+            throw new RobloxApiException("Roblox did not return a price for this item.");
 
         var body = JsonSerializer.Serialize(new { expectedCurrency = 1, expectedPrice, expectedSellerId = sellerId });
         using var response = await SendAsync(HttpMethod.Post, UrlBuilder.BuildApiUrl("economy", $"v1/purchases/products/{productId}"), body, write: true, token);
@@ -545,52 +606,278 @@ public sealed class AccountStudioClient
             ? price == 0 ? "Free" : $"R$ {price}"
             : resale is > 0 ? $"R$ {resale}"
             : string.Equals(status, "No Resellers", StringComparison.OrdinalIgnoreCase) ? "No resellers" : "Off sale";
-        return new MarketplaceItem(id, string.IsNullOrWhiteSpace(name) ? "Item" : name!, CatalogTypeName(bundle, typeId), creator ?? "", description ?? "", priceText, forSale, price ?? 0, bundle);
+        var productId = LongField(row, "productId");
+        var sellerId = LongField(row, "creatorTargetId");
+        if (sellerId <= 0)
+            sellerId = LongField(row, "creatorId");
+        var kind = DescribeCatalog(bundle, typeId);
+        return new MarketplaceItem(id, string.IsNullOrWhiteSpace(name) ? "Item" : name!, kind.Label, creator ?? "", description ?? "", priceText, forSale, price ?? 0, bundle, productId, sellerId, kind.Mode, kind.AssetType);
     }
 
-    private static string CatalogTypeName(bool bundle, long typeId)
+    private readonly record struct CatalogKind(string Label, string Mode, string AssetType);
+
+    private static CatalogKind DescribeCatalog(bool bundle, long typeId)
     {
         if (bundle)
         {
             return typeId switch
             {
-                1 => "Body",
-                2 => "Animations",
-                3 => "Shoes",
-                4 => "Head",
-                _ => "Bundle"
+                1 => new("Body", "bundle", "Body"),
+                2 => new("Animations", "motion", "Animations"),
+                3 => new("Shoes", "bundle", "Shoes"),
+                4 => new("Head", "bundle", "Head"),
+                _ => new("Bundle", "bundle", "Bundle")
             };
         }
 
         return typeId switch
         {
-            2 => "T-Shirt",
-            8 => "Hat",
-            11 => "Shirt",
-            12 => "Pants",
-            17 => "Head",
-            18 => "Face",
-            19 => "Gear",
-            41 => "Hair",
-            42 => "Face",
-            43 => "Neck",
-            44 => "Shoulder",
-            45 => "Front",
-            46 => "Back",
-            47 => "Waist",
-            61 => "Emote",
-            64 => "T-Shirt",
-            65 => "Shirt",
-            66 => "Pants",
-            67 => "Jacket",
-            68 => "Sweater",
-            69 => "Shorts",
-            70 or 71 => "Shoes",
-            72 => "Dress",
-            78 => "Mood",
-            79 => "Head",
-            _ => "Item"
+            2 => new("T-Shirt", "outfit", "TShirt"),
+            8 => new("Hat", "item", "Hat"),
+            11 => new("Shirt", "outfit", "Shirt"),
+            12 => new("Pants", "outfit", "Pants"),
+            17 => new("Head", "item", "Head"),
+            18 => new("Face", "outfit", "Face"),
+            24 => new("Animation", "motion", "Animation"),
+            19 => new("Gear", "item", "Gear"),
+            27 => new("Torso", "item", "Torso"),
+            28 => new("Right arm", "item", "RightArm"),
+            29 => new("Left arm", "item", "LeftArm"),
+            30 => new("Left leg", "item", "LeftLeg"),
+            31 => new("Right leg", "item", "RightLeg"),
+            41 => new("Hair", "item", "HairAccessory"),
+            42 => new("Face", "item", "FaceAccessory"),
+            43 => new("Neck", "item", "NeckAccessory"),
+            44 => new("Shoulder", "item", "ShoulderAccessory"),
+            45 => new("Front", "item", "FrontAccessory"),
+            46 => new("Back", "item", "BackAccessory"),
+            47 => new("Waist", "item", "WaistAccessory"),
+            48 => new("Climb", "motion", "ClimbAnimation"),
+            49 => new("Death", "motion", "DeathAnimation"),
+            50 => new("Fall", "motion", "FallAnimation"),
+            51 => new("Idle", "motion", "IdleAnimation"),
+            52 => new("Jump", "motion", "JumpAnimation"),
+            53 => new("Run", "motion", "RunAnimation"),
+            54 => new("Swim", "motion", "SwimAnimation"),
+            55 => new("Walk", "motion", "WalkAnimation"),
+            56 => new("Pose", "motion", "PoseAnimation"),
+            61 => new("Emote", "motion", "EmoteAnimation"),
+            64 => new("T-Shirt", "item", "TShirtAccessory"),
+            65 => new("Shirt", "item", "ShirtAccessory"),
+            66 => new("Pants", "item", "PantsAccessory"),
+            67 => new("Jacket", "item", "JacketAccessory"),
+            68 => new("Sweater", "item", "SweaterAccessory"),
+            69 => new("Shorts", "item", "ShortsAccessory"),
+            70 => new("Shoes", "item", "LeftShoeAccessory"),
+            71 => new("Shoes", "item", "RightShoeAccessory"),
+            72 => new("Dress", "item", "DressSkirtAccessory"),
+            76 => new("Eyebrows", "item", "EyebrowAccessory"),
+            77 => new("Eyelashes", "item", "EyelashAccessory"),
+            78 => new("Mood", "motion", "MoodAnimation"),
+            79 => new("Head", "item", "DynamicHead"),
+            92 => new("Background", "background", "AvatarBackground"),
+            _ => new("Item", "item", "Model")
         };
+    }
+
+    public async Task<IReadOnlyList<BundlePiece>> GetBundlePiecesAsync(long bundleId, CancellationToken token)
+    {
+        var json = await GetJsonAsync(UrlBuilder.BuildApiUrl("catalog", $"v1/bundles/{bundleId}/details"), token);
+        var pieces = new List<BundlePiece>();
+        if (!json.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
+            return pieces;
+
+        foreach (var item in items.EnumerateArray())
+        {
+            var id = LongField(item, "id");
+            if (id <= 0)
+                continue;
+            var itemType = FieldText(item, "type");
+            if (itemType.Length > 0 && !itemType.Equals("Asset", StringComparison.OrdinalIgnoreCase))
+                continue;
+            var name = FieldText(item, "name");
+            var type = FieldText(item, "assetType");
+            if (string.IsNullOrWhiteSpace(type) && item.TryGetProperty("assetType", out var typed) && typed.ValueKind == JsonValueKind.Object)
+                type = FieldText(typed, "name");
+            if (string.IsNullOrWhiteSpace(type) && item.TryGetProperty("assetType", out var numbered) && numbered.ValueKind == JsonValueKind.Number)
+                type = AssetTypeNameFromId(numbered.GetInt64());
+            if (string.IsNullOrWhiteSpace(type))
+                type = PieceTypeFromName(name);
+            pieces.Add(new BundlePiece(id, string.IsNullOrWhiteSpace(name) ? "Item" : name, type));
+        }
+
+        if (pieces.Count == 0)
+            return pieces;
+
+        try
+        {
+            var lookedUp = await LookupAssetTypesAsync(pieces.Select(piece => piece.Id).ToArray(), token);
+            for (var index = 0; index < pieces.Count; index++)
+            {
+                if (lookedUp.TryGetValue(pieces[index].Id, out var typeName) && typeName.Length > 0)
+                    pieces[index] = pieces[index] with { TypeName = typeName };
+            }
+        }
+        catch (Exception ex) when (ex is RobloxApiException or HttpRequestException or JsonException)
+        {
+        }
+
+        return pieces;
+    }
+
+    private async Task<Dictionary<long, string>> LookupAssetTypesAsync(IReadOnlyList<long> ids, CancellationToken token)
+    {
+        var map = new Dictionary<long, string>();
+        for (var start = 0; start < ids.Count; start += 100)
+        {
+            var batch = ids.Skip(start).Take(100).ToArray();
+            var items = new JsonArray();
+            foreach (var id in batch)
+            {
+                items.Add(new JsonObject
+                {
+                    ["itemType"] = "Asset",
+                    ["id"] = id
+                });
+            }
+
+            var body = new JsonObject { ["items"] = items }.ToJsonString();
+            using var response = await SendAsync(HttpMethod.Post, UrlBuilder.BuildApiUrl("catalog", "v1/catalog/items/details"), body, write: true, token);
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+            if (!document.RootElement.TryGetProperty("data", out var rows) || rows.ValueKind != JsonValueKind.Array)
+                continue;
+
+            foreach (var row in rows.EnumerateArray())
+            {
+                var id = LongField(row, "id");
+                var typeName = AssetTypeFromCatalog(row);
+                if (id > 0 && typeName.Length > 0)
+                    map[id] = typeName;
+            }
+        }
+
+        return map;
+    }
+
+    private static string AssetTypeFromCatalog(JsonElement row)
+    {
+        if (!row.TryGetProperty("assetType", out var type))
+            return "";
+        if (type.ValueKind == JsonValueKind.Number)
+            return AssetTypeNameFromId(type.GetInt64());
+        if (type.ValueKind == JsonValueKind.String)
+            return type.GetString() ?? "";
+        return type.ValueKind == JsonValueKind.Object ? FieldText(type, "name") : "";
+    }
+
+    private static string AssetTypeNameFromId(long typeId) => typeId switch
+    {
+        2 => "TShirt",
+        8 => "Hat",
+        11 => "Shirt",
+        12 => "Pants",
+        17 => "Head",
+        18 => "Face",
+        19 => "Gear",
+        24 => "Animation",
+        27 => "Torso",
+        28 => "RightArm",
+        29 => "LeftArm",
+        30 => "LeftLeg",
+        31 => "RightLeg",
+        41 => "HairAccessory",
+        42 => "FaceAccessory",
+        43 => "NeckAccessory",
+        44 => "ShoulderAccessory",
+        45 => "FrontAccessory",
+        46 => "BackAccessory",
+        47 => "WaistAccessory",
+        48 => "ClimbAnimation",
+        49 => "DeathAnimation",
+        50 => "FallAnimation",
+        51 => "IdleAnimation",
+        52 => "JumpAnimation",
+        53 => "RunAnimation",
+        54 => "SwimAnimation",
+        55 => "WalkAnimation",
+        56 => "PoseAnimation",
+        61 => "EmoteAnimation",
+        64 => "TShirtAccessory",
+        65 => "ShirtAccessory",
+        66 => "PantsAccessory",
+        67 => "JacketAccessory",
+        68 => "SweaterAccessory",
+        69 => "ShortsAccessory",
+        70 => "LeftShoeAccessory",
+        71 => "RightShoeAccessory",
+        72 => "DressSkirtAccessory",
+        76 => "EyebrowAccessory",
+        77 => "EyelashAccessory",
+        78 => "MoodAnimation",
+        79 => "DynamicHead",
+        92 => "AvatarBackground",
+        _ => ""
+    };
+
+    private static string PieceTypeFromName(string name)
+    {
+        var text = name.Trim().ToLowerInvariant();
+        if (text.Contains("left arm") || text.Contains("leftarm"))
+            return "LeftArm";
+        if (text.Contains("right arm") || text.Contains("rightarm"))
+            return "RightArm";
+        if (text.Contains("left leg") || text.Contains("leftleg"))
+            return "LeftLeg";
+        if (text.Contains("right leg") || text.Contains("rightleg"))
+            return "RightLeg";
+        if (text.Contains("torso"))
+            return "Torso";
+        if (text.Contains("dynamic head") || text == "head" || text.EndsWith(" head") || text.EndsWith("-head"))
+            return "DynamicHead";
+        if (text.Contains("emote"))
+            return "EmoteAnimation";
+        if (text.Contains("mood"))
+            return "MoodAnimation";
+        if (text.Contains("walk"))
+            return "WalkAnimation";
+        if (text.Contains("run"))
+            return "RunAnimation";
+        if (text.Contains("jump"))
+            return "JumpAnimation";
+        if (text.Contains("fall"))
+            return "FallAnimation";
+        if (text.Contains("climb"))
+            return "ClimbAnimation";
+        if (text.Contains("swim"))
+            return "SwimAnimation";
+        if (text.Contains("idle"))
+            return "IdleAnimation";
+        return "Model";
+    }
+
+    private static void AppendBackground(JsonElement json, List<WornAsset> assets)
+    {
+        if (assets.Any(asset => asset.TypeName == "AvatarBackground"))
+            return;
+        if (!json.TryGetProperty("background", out var background) && !json.TryGetProperty("avatarBackground", out background))
+            return;
+
+        long id = 0;
+        var name = "Background";
+        if (background.ValueKind == JsonValueKind.Number && background.TryGetInt64(out var number))
+            id = number;
+        else if (background.ValueKind == JsonValueKind.Object)
+        {
+            id = LongField(background, "id");
+            if (id <= 0)
+                id = LongField(background, "assetId");
+            var named = FieldText(background, "name");
+            if (named.Length > 0)
+                name = named;
+        }
+
+        if (id > 0)
+            assets.Add(new WornAsset(id, name, "AvatarBackground", "Background", "Backgrounds"));
     }
 
     private static readonly Dictionary<string, string> CatalogTaxonomy = new(StringComparer.Ordinal)
@@ -1283,7 +1570,7 @@ public sealed class AccountStudioClient
             ["bodyColors"] = body,
             ["assets"] = assetArray
         };
-        if (scales.Count == 5)
+        if (scales.Count == 5 && !string.Equals(RigName(avatar), "R6", StringComparison.OrdinalIgnoreCase))
         {
             types.Insert(1, JsonValue.Create("UpdateScales"));
             model["scales"] = scales;
@@ -1307,6 +1594,18 @@ public sealed class AccountStudioClient
         var saved = await response.Content.ReadAsStringAsync(token);
         if (saved.Contains("\"success\":false", StringComparison.OrdinalIgnoreCase) || saved.Contains("\"success\": false", StringComparison.OrdinalIgnoreCase))
             throw new RobloxApiException("Roblox did not keep that change. Refresh the avatar and try a different item.");
+    }
+
+    public async Task SetRigAsync(string rig, CancellationToken token)
+    {
+        if (rig is not ("R6" or "R15"))
+            throw new RobloxApiException("Choose R6 or R15.");
+
+        var (assets, emotes, avatar) = await ReadEditableAvatarAsync(token);
+        var node = JsonNode.Parse(avatar.GetRawText())?.AsObject() ?? throw new RobloxApiException("The avatar could not be read.");
+        node["playerAvatarType"] = rig;
+        using var rewritten = JsonDocument.Parse(node.ToJsonString());
+        await PatchAvatarAsync(rewritten.RootElement, assets, emotes, token);
     }
 
     private static string RigName(JsonElement avatar)
@@ -1976,7 +2275,9 @@ public sealed record InventoryCategory(string Id, string Label, string? AssetTyp
 
 public sealed record MarketplaceCategory(string Id, string Label, string? Group, bool IsHeader);
 
-public sealed record MarketplaceItem(long Id, string Name, string TypeName, string Creator, string Description, string PriceText, bool ForSale, long Price, bool IsBundle);
+public sealed record MarketplaceItem(long Id, string Name, string TypeName, string Creator, string Description, string PriceText, bool ForSale, long Price, bool IsBundle, long ProductId = 0, long SellerId = 0, string PreviewMode = "photo", string AssetType = "");
+
+public sealed record BundlePiece(long Id, string Name, string TypeName);
 
 public sealed record MarketplacePage(IReadOnlyList<MarketplaceItem> Items, string? NextCursor);
 
@@ -2008,7 +2309,7 @@ public sealed record AccountProfile(
 
 public sealed record AvatarSnapshot(long UserId, string DisplayName, string Username, string RigType, IReadOnlyList<WornAsset> Assets, IReadOnlyList<WornAsset> Emotes, BodyPaint Paint, IReadOnlyDictionary<string, long> Clips);
 
-public sealed record InventoryAsset(long Id, string Name, string TypeName);
+public sealed record InventoryAsset(long Id, string Name, string TypeName, string Description = "");
 
 public sealed record InventoryPage(IReadOnlyList<InventoryAsset> Items, string? NextCursor);
 

@@ -42795,21 +42795,28 @@ function fileMeshToTHREEGeometry(mesh, canIncludeSkinning = true, forceVertexCol
   for (let i = 0; i < uvs.length / 2; i++) uvs[i * 2 + 1] = 1 - uvs[i * 2 + 1];
   geometry.setAttribute("uv", new BufferAttribute(uvs, 2));
   const colors = new Float32Array(mesh.coreMesh.numverts * 4);
-  for (let i = 0; i < mesh.coreMesh.numverts; i++) if (FLAGS.USE_VERTEX_COLOR && !forceVertexColor) {
+  const tint = forceVertexColor && forceVertexColor.X + forceVertexColor.Y + forceVertexColor.Z > 0.05 ? forceVertexColor : { X: 1, Y: 1, Z: 1 };
+  let painted = false;
+  if (FLAGS.USE_VERTEX_COLOR && mesh.coreMesh.numverts > 0) {
+    const step = Math.max(1, Math.floor(mesh.coreMesh.numverts / 24));
+    for (let i = 0; i < mesh.coreMesh.numverts; i += step) {
+      const sample = mesh.coreMesh.getColor(i);
+      if (sample && sample[0] + sample[1] + sample[2] > 8) {
+        painted = true;
+        break;
+      }
+    }
+  }
+  for (let i = 0; i < mesh.coreMesh.numverts; i++) if (painted) {
     const color2 = mesh.coreMesh.getColor(i);
-    colors[i * 4 + 0] = color2[0] / 255;
-    colors[i * 4 + 1] = color2[1] / 255;
-    colors[i * 4 + 2] = color2[2] / 255;
-    colors[i * 4 + 3] = color2[3] / 255;
-  } else if (forceVertexColor) {
-    colors[i * 4 + 0] = forceVertexColor.X;
-    colors[i * 4 + 1] = forceVertexColor.Y;
-    colors[i * 4 + 2] = forceVertexColor.Z;
-    colors[i * 4 + 3] = 1;
+    colors[i * 4 + 0] = color2[0] / 255 * tint.X;
+    colors[i * 4 + 1] = color2[1] / 255 * tint.Y;
+    colors[i * 4 + 2] = color2[2] / 255 * tint.Z;
+    colors[i * 4 + 3] = color2[3] > 0 ? color2[3] / 255 : 1;
   } else {
-    colors[i * 4 + 0] = 1;
-    colors[i * 4 + 1] = 1;
-    colors[i * 4 + 2] = 1;
+    colors[i * 4 + 0] = tint.X;
+    colors[i * 4 + 1] = tint.Y;
+    colors[i * 4 + 2] = tint.Z;
     colors[i * 4 + 3] = 1;
   }
   geometry.setAttribute("color", new BufferAttribute(colors, 4));
@@ -44133,16 +44140,16 @@ var MaterialDesc = class extends DisposableDesc {
     if (colorTexture) textureTemplate.map = colorTexture;
     if (normalTexture) textureTemplate.normalMap = normalTexture;
     if (roughnessTexture) textureTemplate.roughnessMap = roughnessTexture;
-    if (metalnessTexture) textureTemplate.metalnessMap = metalnessTexture;
     if (emissiveTexture) textureTemplate.emissiveMap = emissiveTexture;
     if (normalTexture || roughnessTexture || metalnessTexture || emissiveTexture) {
       material = new MeshStandardMaterial({
         ...textureTemplate,
+        metalness: 0,
         emissiveIntensity: hasEmissive ? this.emissiveStrength : 0,
         emissive: hasEmissive ? new Color(this.emissiveTint.R, this.emissiveTint.G, this.emissiveTint.B) : new Color(0, 0, 0),
         transparent: hasTransparency,
         opacity: 1 - this.transparency,
-        side: this.doubleSided ? 2 : 0,
+        side: 2,
         visible: this.visible,
         vertexColors: true,
         shadowSide: 1,
@@ -44174,7 +44181,7 @@ var MaterialDesc = class extends DisposableDesc {
       shininess: 9,
       transparent: hasTransparency,
       opacity: 1 - this.transparency,
-      side: this.doubleSided ? 2 : 0,
+      side: 2,
       visible: this.visible,
       vertexColors: true,
       shadowSide: 1,
@@ -44368,9 +44375,10 @@ var MaterialDesc = class extends DisposableDesc {
     let surfaceAppearanceAlphaMode = AlphaMode.Overlay;
     if (surfaceAppearance) surfaceAppearanceAlphaMode = surfaceAppearance.Prop("AlphaMode");
     const partColor = child.Prop("Color").toColor3();
+    const readablePartColor = surfaceAppearance && partColor.R + partColor.G + partColor.B < 0.08 ? new Color3(1, 1, 1) : partColor;
     if (surfaceAppearance && surfaceAppearanceAlphaMode === AlphaMode.Transparency) this.transparent = true;
     if (affectedByHumanoid || surfaceAppearance && surfaceAppearanceAlphaMode === AlphaMode.Overlay || meshPartTexture.length < 1 && !surfaceAppearance) {
-      const colorLayer = new ColorLayer(partColor);
+      const colorLayer = new ColorLayer(readablePartColor);
       this.layers.push(colorLayer);
     }
     if (surfaceAppearance) {
@@ -59881,6 +59889,8 @@ var waiters = /* @__PURE__ */ new Map();
 var sequence = 1;
 var renderer;
 var itemRoot;
+var itemRoots = [];
+var shownRoots = [];
 var shownMesh;
 var ready = false;
 var queued = null;
@@ -59890,11 +59900,28 @@ var drawing = false;
 var speed = 1;
 var last = performance.now();
 var cameraHeld = false;
+var userAimed = false;
 var framingItem = false;
 var framingMood = false;
 var meshShot = null;
+var viewGeneration = 0;
+var settleToken = 0;
 function post(message) {
   window.chrome.webview.postMessage(message);
+}
+function beginView() {
+  userAimed = false;
+  cameraHeld = false;
+  settleToken++;
+  return ++viewGeneration;
+}
+function stillCurrent(generation) {
+  return generation === viewGeneration;
+}
+function postStatus(generation, state, message, assetId) {
+  if (!stillCurrent(generation))
+    return;
+  post({ kind: "status", state, message, assetId: assetId || 0 });
 }
 window.chrome.webview.addEventListener("message", (event) => {
   const data = event.data;
@@ -59911,7 +59938,7 @@ window.chrome.webview.addEventListener("message", (event) => {
       waiter.resolve(data);
     return;
   }
-  if (data.kind === "outfit" || data.kind === "item" || data.kind === "model" || data.kind === "mesh" || data.kind === "motion")
+  if (data.kind === "outfit" || data.kind === "item" || data.kind === "items" || data.kind === "model" || data.kind === "mesh" || data.kind === "motion")
     void apply(data);
 });
 function requestFile(url, headers) {
@@ -59980,14 +60007,98 @@ function clearMesh() {
   });
   shownMesh = null;
 }
+function isUnder(instance, root) {
+  let node = instance;
+  while (node) {
+    if (node === root)
+      return true;
+    node = node.Parent;
+  }
+  return false;
+}
 function clearItem() {
-  if (!itemRoot)
-    return;
-  const accessory = itemRoot.FindFirstChildOfClass?.("Accessory");
-  if (accessory)
-    RBXRenderer.removeInstance(accessory);
-  itemRoot.Destroy?.();
+  const scene = RBXRenderer.firstScene;
+  const rig = renderer?.currentRig;
+  const backdrop = renderer?.backgroundRenderer?.avatarCyclorama;
+  const added = scene?.addedInstances ? [...scene.addedInstances] : [];
+  for (const instance of added) {
+    if (rig && isUnder(instance, rig))
+      continue;
+    if (backdrop && isUnder(instance, backdrop))
+      continue;
+    RBXRenderer.removeInstance(instance);
+  }
+  for (const root of itemRoots)
+    root?.Destroy?.();
+  itemRoots = [];
+  shownRoots = [];
   itemRoot = null;
+}
+function sweepLoose() {
+  const scene = RBXRenderer.firstScene;
+  if (!scene?.addedInstances?.length)
+    return;
+  const keep = [];
+  if (renderer?.currentRig)
+    keep.push(renderer.currentRig);
+  if (renderer?.backgroundRenderer?.avatarCyclorama)
+    keep.push(renderer.backgroundRenderer.avatarCyclorama);
+  if (renderer?.backgroundRenderer?.backgroundData)
+    keep.push(renderer.backgroundRenderer.backgroundData);
+  for (const piece of shownRoots)
+    keep.push(piece);
+  for (const instance of [...scene.addedInstances]) {
+    if (!keep.some((root) => isUnder(instance, root)))
+      RBXRenderer.removeInstance(instance);
+  }
+}
+function repairPreviewMaterials() {
+  const scene = RBXRenderer.firstScene?.scene;
+  if (!scene?.traverse)
+    return;
+  scene.traverse((child) => {
+    const color2 = child.geometry?.getAttribute?.("color");
+    if (color2?.count > 0) {
+      let sum = 0;
+      const step = Math.max(1, Math.floor(color2.count / 24));
+      for (let index = 0; index < color2.count; index += step)
+        sum += color2.getX(index) + color2.getY(index) + color2.getZ(index);
+      if (sum < 0.05) {
+        for (let index = 0; index < color2.count; index += 1)
+          color2.setXYZ(index, 1, 1, 1);
+        color2.needsUpdate = true;
+      }
+    }
+    if (!child.material)
+      return;
+    const materials = Array.isArray(child.material) ? child.material : [child.material];
+    for (const material of materials) {
+      if (!material || material.metalness === void 0)
+        continue;
+      material.metalness = 0;
+      material.metalnessMap = null;
+      material.side = 2;
+      material.needsUpdate = true;
+    }
+  });
+}
+function watchScene(generation) {
+  for (const delay of [300, 900, 1800]) {
+    setTimeout(() => {
+      if (!stillCurrent(generation))
+        return;
+      sweepLoose();
+      repairPreviewMaterials();
+      if (framingItem && !userAimed && !cameraHeld)
+        fitShown();
+    }, delay);
+  }
+}
+function applyBackground(target, data) {
+  const next = Number(data?.backgroundId) || void 0;
+  const current = target.backgroundRenderer?.backgroundId || void 0;
+  if (current !== next)
+    target.backgroundRenderer?.setBackground(next);
 }
 function dropOutfit() {
   if (!renderer)
@@ -59997,70 +60108,159 @@ function dropOutfit() {
   renderer.destroy();
   renderer = null;
 }
-async function showOutfit(data) {
-  cameraHeld = false;
+async function showOutfit(data, generation) {
   framingItem = false;
   framingMood = typeof animation === "string" && animation.startsWith("mood.");
   setGround(true);
+  dropOutfit();
   clearMesh();
   clearItem();
   const outfit = new Outfit();
   outfit.fromJson(data.outfit);
-  if (!renderer) {
-    const created = new OutfitRenderer(auth, outfit);
-    created.onSuccess.Connect(() => {
-      if (renderer !== created)
-        return;
+  const created = new OutfitRenderer(auth, outfit);
+  created.onSuccess.Connect(() => {
+    if (renderer !== created || !stillCurrent(generation))
+      return;
+    repairPreviewMaterials();
+    if (!userAimed && !cameraHeld)
       frameCamera(created.currentRig);
-      post({ kind: "status", state: "shown" });
-      if (animation)
-        void playMotion(animation);
-    });
-    created.onError.Connect(() => {
-      if (renderer === created)
-        post({ kind: "status", state: "failed", message: "The avatar could not be drawn." });
-    });
-    created.onRenderSuccess.Connect(() => {
-      frameCamera(created.currentRig);
-      RBXRenderer.animateAll(false);
-      post({ kind: "status", state: "shown" });
-    });
-    renderer = created;
-    return;
-  }
-  renderer.setOutfit(outfit);
+    postStatus(generation, "shown", "", data.assetId);
+    if (animation)
+      void playMotion(animation);
+  });
+  created.onError.Connect(() => {
+    if (renderer === created)
+      postStatus(generation, "failed", "The avatar could not be drawn.", data.assetId);
+  });
+  created.onRenderSuccess.Connect(() => {
+    if (!stillCurrent(generation) || userAimed || cameraHeld)
+      return;
+    repairPreviewMaterials();
+    frameCamera(created.currentRig);
+    RBXRenderer.animateAll(false);
+    postStatus(generation, "shown", "", data.assetId);
+  });
+  renderer = created;
+  applyBackground(created, data);
+  watchScene(generation);
 }
-async function showItem(data) {
-  cameraHeld = false;
+function plainName(instance) {
+  return String(instance?.Name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+var pieceNames = {
+  Head: ["head", "dynamichead"],
+  DynamicHead: ["head", "dynamichead"],
+  Torso: ["torso", "uppertorso", "lowertorso"],
+  RightArm: ["rightarm", "rightupperarm", "rightlowerarm", "righthand"],
+  LeftArm: ["leftarm", "leftupperarm", "leftlowerarm", "lefthand"],
+  RightLeg: ["rightleg", "rightupperleg", "rightlowerleg", "rightfoot"],
+  LeftLeg: ["leftleg", "leftupperleg", "leftlowerleg", "leftfoot"]
+};
+function formatsFor(assetType) {
+  if (assetType === "Head" || assetType === "DynamicHead")
+    return ["avatar_meshpart_head", "avatar_meshpart_accessory", null];
+  if (pieceNames[assetType])
+    return [null, "avatar_meshpart_head", "avatar_meshpart_accessory"];
+  return ["avatar_meshpart_accessory", null, "avatar_meshpart_head"];
+}
+function collectPieces(root) {
+  const parts = [];
+  const accessories = [];
+  let humanoid = false;
+  const visit = (node, depth) => {
+    if (!node || depth > 14)
+      return;
+    const className = node.ClassName || "";
+    if (className === "Humanoid")
+      humanoid = true;
+    else if (className === "Accessory")
+      accessories.push(node);
+    else if (node.IsA?.("BasePart"))
+      parts.push(node);
+    for (const child of node.GetChildren?.() ?? [])
+      visit(child, depth + 1);
+  };
+  visit(root, 0);
+  return { parts, accessories, humanoid };
+}
+function pieceList(root, assetType) {
+  if (!root)
+    return [];
+  const { parts, accessories, humanoid } = collectPieces(root);
+  const names = pieceNames[assetType];
+  if (names) {
+    const matched = parts.filter((part) => names.some((name) => plainName(part).includes(name)));
+    if (matched.length > 0)
+      return matched;
+    const limb = /* @__PURE__ */ new Set(["torso", "uppertorso", "lowertorso", "rightarm", "leftarm", "rightleg", "leftleg", "rightupperarm", "rightlowerarm", "righthand", "leftupperarm", "leftlowerarm", "lefthand", "rightupperleg", "rightlowerleg", "rightfoot", "leftupperleg", "leftlowerleg", "leftfoot", "humanoidrootpart"]);
+    const loose = parts.filter((part) => !limb.has(plainName(part)));
+    if (assetType === "Head" || assetType === "DynamicHead")
+      return loose;
+    if (humanoid)
+      return [];
+    return parts;
+  }
+  const worn = accessories.filter((item) => !item.FindFirstChildOfClass?.("Humanoid"));
+  if (worn.length > 0)
+    return worn;
+  if (humanoid) {
+    const rig = /* @__PURE__ */ new Set(["head", "dynamichead", "torso", "uppertorso", "lowertorso", "rightarm", "leftarm", "rightleg", "leftleg", "rightupperarm", "rightlowerarm", "righthand", "leftupperarm", "leftlowerarm", "lefthand", "rightupperleg", "rightlowerleg", "rightfoot", "leftupperleg", "leftlowerleg", "leftfoot", "humanoidrootpart"]);
+    const extra = parts.filter((part) => !rig.has(plainName(part)));
+    return extra;
+  }
+  return parts;
+}
+async function loadTree(assetId, assetType) {
+  for (const format of formatsFor(assetType || "")) {
+    const headers = format ? { "Roblox-AssetFormat": format } : void 0;
+    const file = await API.Asset.GetRBX(`rbxassetid://${assetId}`, headers).catch(() => null);
+    if (!file || file instanceof Response || !file.generateTree)
+      continue;
+    const root = file.generateTree();
+    const pieces = pieceList(root, assetType || "");
+    if (pieces.length > 0)
+      return { root, pieces };
+    root.Destroy?.();
+  }
+  return null;
+}
+async function showItem(data, generation) {
   framingItem = true;
   setGround(false);
   dropOutfit();
   clearMesh();
   clearItem();
-  const model = await API.Asset.GetRBX(`rbxassetid://${data.assetId}`, {
-    "Roblox-AssetFormat": "avatar_meshpart_accessory"
-  }).catch(() => null);
-  if (!model || model instanceof Response || !model.generateTree) {
+  const ids = Array.isArray(data.assetIds) && data.assetIds.length > 0 ? data.assetIds : [data.assetId];
+  for (const id of ids) {
+    if (!stillCurrent(generation))
+      return;
+    const loaded = await loadTree(id, data.assetType);
+    if (!stillCurrent(generation)) {
+      loaded?.root?.Destroy?.();
+      return;
+    }
+    if (!loaded)
+      continue;
+    itemRoots.push(loaded.root);
+    itemRoot = loaded.root;
+    for (const piece of loaded.pieces) {
+      shownRoots.push(piece);
+      RBXRenderer.addInstance(piece, auth);
+    }
+  }
+  if (!stillCurrent(generation))
+    return;
+  if (shownRoots.length === 0) {
     framingItem = false;
-    post({ kind: "status", state: "failed", message: "This item has no 3D model." });
+    postStatus(generation, "failed", "This item has no 3D model.", data.assetId);
     return;
   }
-  const root = model.generateTree();
-  const accessory = root.FindFirstChildOfClass("Accessory");
-  if (!accessory) {
-    root.Destroy?.();
-    framingItem = false;
-    post({ kind: "status", state: "failed", message: "This item has no 3D model." });
-    return;
-  }
-  itemRoot = root;
-  RBXRenderer.addInstance(accessory, auth);
   settleFrame();
+  watchScene(generation);
   RBXRenderer.animateAll(false);
-  post({ kind: "status", state: "shown" });
+  postStatus(generation, "shown", "", data.assetId);
 }
-async function showModel(data) {
-  cameraHeld = false;
+async function showModel(data, generation) {
   framingMood = false;
   framingItem = false;
   setGround(false);
@@ -60068,18 +60268,27 @@ async function showModel(data) {
   clearMesh();
   clearItem();
   const model = await API.Asset.GetRBX(`rbxassetid://${data.assetId}`).catch(() => null);
+  if (!stillCurrent(generation))
+    return;
   if (!model || model instanceof Response || !model.generateTree) {
-    post({ kind: "status", state: "failed", message: "This model has no 3D preview." });
+    postStatus(generation, "failed", "This model has no 3D preview.", data.assetId);
     return;
   }
   const root = model.generateTree();
-  const shown = root.FindFirstChildOfClass("Model") || root.FindFirstChildOfClass("Accessory") || root.FindFirstChildOfClass("MeshPart") || root;
+  if (!stillCurrent(generation)) {
+    root.Destroy?.();
+    return;
+  }
+  const shown = root.FindFirstChildOfClass("Model") || root.FindFirstChildOfClass("Accessory") || root.FindFirstChildOfClass("MeshPart") || root.FindFirstChildOfClass("Part") || root;
+  itemRoots.push(root);
+  shownRoots.push(shown);
   itemRoot = root;
   RBXRenderer.addInstance(shown, auth);
   framingItem = true;
   settleFrame();
+  watchScene(generation);
   RBXRenderer.animateAll(false);
-  post({ kind: "status", state: "shown" });
+  postStatus(generation, "shown", "", data.assetId);
 }
 function sceneMeshTypes() {
   const plane = RBXRenderer.firstScene?.plane;
@@ -60097,8 +60306,7 @@ function sceneMeshTypes() {
     Material: plane.material.constructor
   };
 }
-async function showTexturedMesh(data) {
-  cameraHeld = false;
+async function showTexturedMesh(data, generation) {
   framingMood = false;
   framingItem = true;
   meshShot = data.shot || null;
@@ -60107,6 +60315,8 @@ async function showTexturedMesh(data) {
   clearItem();
   clearMesh();
   const text = typeof data.objText === "string" && data.objText.includes("v ") ? data.objText : await readObj(data.obj);
+  if (!stillCurrent(generation))
+    return;
   const parsed = parseObj(text);
   if (parsed.faces.length === 0)
     throw new Error("This model has no 3D mesh.");
@@ -60150,11 +60360,14 @@ async function showTexturedMesh(data) {
   }
   if (group.children.length === 0)
     throw new Error("This model has no 3D mesh.");
+  if (!stillCurrent(generation))
+    return;
   shownMesh = group;
   RBXRenderer.firstScene.scene.add(group);
   settleFrame();
+  watchScene(generation);
   RBXRenderer.animateAll(false);
-  post({ kind: "status", state: "shown" });
+  postStatus(generation, "shown", "", data.assetId);
 }
 async function readObj(address) {
   if (!address)
@@ -60320,7 +60533,7 @@ function meshWorldBounds() {
   return { minX, minY, minZ, maxX, maxY, maxZ };
 }
 function fitShown(fill2 = 0.62) {
-  if (!framingItem || cameraHeld)
+  if (!framingItem || cameraHeld || userAimed)
     return;
   const bounds = meshWorldBounds();
   if (!bounds)
@@ -60357,9 +60570,11 @@ function fitShown(fill2 = 0.62) {
   controls.maxDistance = Math.max(distance2 * 8, 8);
 }
 function settleFrame() {
+  const token = settleToken;
+  const generation = viewGeneration;
   const started = performance.now();
   const again = () => {
-    if (!framingItem)
+    if (token !== settleToken || generation !== viewGeneration || !framingItem || userAimed)
       return;
     fitShown();
     wake();
@@ -60418,6 +60633,8 @@ async function apply(data) {
     queued = data;
     return;
   }
+  const visual = data.kind === "item" || data.kind === "items" || data.kind === "model" || data.kind === "mesh" || data.kind === "outfit";
+  const generation = visual ? beginView() : viewGeneration;
   try {
     if (typeof data.speed === "number")
       speed = data.speed;
@@ -60433,26 +60650,28 @@ async function apply(data) {
         await playMotion(data.animation);
       return;
     }
-    if (data.kind === "item") {
-      await showItem(data);
+    if (!stillCurrent(generation) && visual)
+      return;
+    if (data.kind === "item" || data.kind === "items") {
+      await showItem(data, generation);
       return;
     }
     if (data.kind === "model") {
-      await showModel(data);
+      await showModel(data, generation);
       return;
     }
     if (data.kind === "mesh") {
       try {
-        await showTexturedMesh(data);
+        await showTexturedMesh(data, generation);
       } catch (error2) {
-        post({ kind: "status", state: "failed", message: error2?.message || "This model has no 3D preview." });
+        postStatus(generation, "failed", error2?.message || "This model has no 3D preview.", data.assetId);
       }
       return;
     }
     if (data.kind === "outfit")
-      await showOutfit(data);
+      await showOutfit(data, generation);
   } catch {
-    post({ kind: "status", state: "failed", message: "The avatar could not be drawn." });
+    postStatus(generation, "failed", "The avatar could not be drawn.", data.assetId);
   }
 }
 var viewerFieldOfView = 30;
@@ -60633,6 +60852,27 @@ async function boot() {
     });
     controls.addEventListener("change", () => wake());
   }
+  let pointer = null;
+  element.addEventListener("pointerdown", (event) => {
+    pointer = { x: event.clientX, y: event.clientY };
+    cameraHeld = true;
+    wake();
+  });
+  element.addEventListener("pointermove", (event) => {
+    if (!pointer)
+      return;
+    if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 3)
+      userAimed = true;
+  });
+  element.addEventListener("pointerup", () => {
+    pointer = null;
+    cameraHeld = false;
+    wake();
+  });
+  element.addEventListener("pointercancel", () => {
+    pointer = null;
+    cameraHeld = false;
+  });
   if (RBXRenderer.renderer)
     RBXRenderer.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 1.25));
   frameCamera();
@@ -60653,12 +60893,14 @@ async function boot() {
     }
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    if (framingItem && !cameraHeld)
-      fitShown();
-    else if (shownMesh && !cameraHeld)
-      frameMesh(shownMesh, meshShot);
-    else
-      frameCamera(renderer?.currentRig);
+    if (!userAimed) {
+      if (framingItem && !cameraHeld)
+        fitShown();
+      else if (shownMesh && !cameraHeld)
+        frameMesh(shownMesh, meshShot);
+      else
+        frameCamera(renderer?.currentRig);
+    }
     wake();
   };
   addEventListener("resize", resize);

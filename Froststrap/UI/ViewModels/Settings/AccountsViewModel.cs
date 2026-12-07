@@ -75,7 +75,7 @@ public sealed class AccountsViewModel : NotifyPropertyChangedViewModel
             Friends = string.IsNullOrWhiteSpace(profile.Friends) ? "0" : profile.Friends;
             Followers = string.IsNullOrWhiteSpace(profile.Followers) ? "0" : profile.Followers;
             Following = string.IsNullOrWhiteSpace(profile.Following) ? "0" : profile.Following;
-            About = profile.About;
+            About = string.IsNullOrWhiteSpace(profile.About) ? "No description yet." : profile.About;
             Joined = profile.Joined;
             AccountAge = profile.AccountAge;
             Country = profile.Country;

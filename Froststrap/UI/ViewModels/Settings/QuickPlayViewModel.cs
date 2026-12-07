@@ -1331,7 +1331,7 @@ internal class QuickPlayViewModel : NotifyPropertyChangedViewModel, IDisposable
         else if (!string.IsNullOrEmpty(jobId))
             deeplink += "&gameInstanceId=" + Uri.EscapeDataString(jobId);
 
-        Process.Start(new ProcessStartInfo(deeplink) { UseShellExecute = true });
+        Froststrap.Utility.RobloxLaunch.Start(deeplink);
     }
 
     private void SwapSearchResults(ObservableCollection<OmniSearchContent> next)
